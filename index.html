@@ -2191,7 +2191,7 @@ class MapView {
    ===================================================================== */
 const S = {
   route: { name: 'inicio' }, feedFilter: 'all', openComments: new Set(), reqTab: 'pendentes', profileTab: 'sobre', activeConv: null,
-  q: '', filters: { city: '', specialties: [], maxPrice: 150, minRating: 0, minExp: 0, serviceType: '', modality: 'todos', sort: 'auto', compat: false },
+  q: '', filters: { city: '', specialties: [], maxPrice: 150, minRating: 0, minExp: 0, serviceType: '', modality: 'todos', sort: 'auto', compat: false, proGender: '' },
   slide: 0, sheet: null, compose: { type: 'treino', media: null }, availDraft: null, availDay: 1, viewed: new Set(), after: null, authTab: 'entrar', regRole: 'client',
 };
 const fancy = (t) => esc(t).replace(/\*(.+?)\*/g, '<i>$1</i>');
@@ -2389,6 +2389,7 @@ function filterPros(u = Auth.current()) {
   let list = visiblePros().map((p) => ({ p, u: userById(p.userId), r: ratingOf(p.userId), price: minPrice(p.userId), svcs: servicesOf(p.userId), m: personal ? matchScore(u, p) : null })).filter((x) => x.u && x.svcs.length);
   if (q) list = list.filter(({ p, u, svcs }) => [u.name, p.headline, p.city, p.zone, p.gym, ...(p.gyms || []), p.bio, p.profession, ...p.specialties.map((s) => specLabel(s)), ...(p.customSpecialties || []), ...svcs.map((s) => s.title)].join(' ').toLowerCase().includes(q));
   if (F.city) list = list.filter(({ p }) => p.city === F.city);
+  const pg = F.proGender || (u?.womenOnly ? 'mulher' : ''); if (pg) list = list.filter((x) => proG(x.u) === pg);
   if (F.specialties.length) list = list.filter(({ p }) => F.specialties.every((s) => p.specialties.includes(s)));
   if (F.maxPrice < 150) list = list.filter(({ p, price }) => p.priceMode !== 'consulta' && price / 100 <= F.maxPrice);
   if (F.minRating) list = list.filter(({ r }) => r.avg >= F.minRating);
@@ -2405,7 +2406,7 @@ function filterPros(u = Auth.current()) {
   const key = F.sort === 'auto' ? (personal ? 'compat' : 'relevancia') : (F.sort === 'compat' && !personal ? 'relevancia' : F.sort);
   return list.sort(sorts[key]);
 }
-const activeFilterCount = () => { const F = S.filters; return [F.city, F.maxPrice < 150, F.minRating, F.minExp, F.serviceType, F.compat].filter(Boolean).length; };
+const activeFilterCount = () => { const F = S.filters; return [F.city, F.maxPrice < 150, F.minRating, F.minExp, F.serviceType, F.compat, F.proGender].filter(Boolean).length; };
 function proCard({ p, u: pu, r, price, m }, u) {
   const fav = u && isFav(u.id, p.userId);
   return `<a href="#pro-${p.userId}" class="pro-card ${isFeatured(p) ? 'featured' : ''}"><div class="pro-cover">${proCover(p, pu)}<div class="tl">${isFeatured(p) ? `<span class="tag solid">${ic('zap')} Destaque</span>` : ''}${p.modalities.includes('online') ? `<span class="tag">${ic('wifi')} Online</span>` : ''}${m && !m.excluded ? `<span class="match">${m.score}% compatível</span>` : ''}</div>
@@ -2420,6 +2421,7 @@ function sheetFilters() {
   const F = S.filters; const count = filterPros().length; const svcOpts = svcEntries();
   const chipset = (key, opts) => opts.map(([v, l]) => `<button class="chip ${F[key] === v ? 'on' : ''}" data-a="set-filter" data-k="${key}" data-v="${v}">${l}</button>`).join('');
   return `<div class="sheet-h"><h3>Filtros</h3><button class="xs lime b" data-a="clear-filters">Limpar tudo</button></div>
+    <div class="field"><span>Género do profissional</span><div class="chips">${chipset('proGender', [['', 'Todos'], ['mulher', 'Só mulheres'], ['homem', 'Só homens']])}</div>${Auth.current()?.womenOnly && !F.proGender ? `<p class="xs muted mt8">${ic('female')} Tens ativa a opção de treinar só com PTs mulheres.</p>` : ''}</div>
     <label class="field"><span>Localização</span><select class="select" data-in="f-city"><option value="">Todas as localidades</option>${[...new Set(visiblePros().map((p) => p.city))].sort().map((c) => `<option ${F.city === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
     <div class="field"><span>Preço máximo por sessão: <b class="lime">${F.maxPrice >= 150 ? 'sem limite' : euro(F.maxPrice * 100)}</b></span><input type="range" class="range" min="15" max="150" step="5" value="${F.maxPrice}" data-in="f-price" aria-label="Preço máximo"></div>
     <div class="field"><span>Avaliação mínima</span><div class="chips">${chipset('minRating', [[0, 'Todas'], [4, '4+ ★'], [4.5, '4,5+ ★']])}</div></div>
@@ -3871,7 +3873,7 @@ function vExplore(u) {
   const nearNow = rows.filter((x) => ['agora', 'proximas'].includes(x.st.k) && x.dist != null).slice().sort((a, b) => a.dist - b.dist).slice(0, 4);
   const isWoman = u?.gender === 'mulher';
   const panel = `
-    ${isWoman ? `<button class="women-toggle ${u.womenOnly ? 'on' : ''}" data-a="women-only" style="margin-bottom:14px;width:100%;text-align:left"><span class="ic-soft">${ic('female')}</span><div class="grow"><b>Quero treinar apenas com PTs mulheres</b><div class="xs muted">${u.womenOnly ? 'Ativo no mapa, nas recomendações e nos resultados' : 'Desativado: vês todos os profissionais'}</div></div><input type="checkbox" class="switch" ${u.womenOnly ? 'checked' : ''} tabindex="-1" aria-hidden="true"></button>` : ''}
+    ${isWoman || u?.role === 'client' ? `<button class="women-toggle ${u.womenOnly ? 'on' : ''}" data-a="women-only" style="margin-bottom:14px;width:100%;text-align:left"><span class="ic-soft">${ic('female')}</span><div class="grow"><b>Quero treinar apenas com PTs mulheres</b><div class="xs muted">${u.womenOnly ? 'Ativo no mapa, nas recomendações e nos resultados' : 'Desativado: vês todos os profissionais'}</div></div><input type="checkbox" class="switch" ${u.womenOnly ? 'checked' : ''} tabindex="-1" aria-hidden="true"></button>` : ''}
     ${u?.role === 'client' && u.onboarding?.completed && !u.prefs?.ptGender ? `<div class="q-banner">${ic('handshake')}<div class="grow"><b>Responde às perguntas de compatibilidade</b><div class="xs">Preferência de PT, objetivos, saúde, medidas e medicação — as mesmas que os profissionais respondem. Cruzamos tudo automaticamente.</div></div><button class="btn btn-lime btn-sm" data-a="ob-edit" data-s="${stepIdx('client', 'objetivos')}">Responder</button></div>` : ''}
     ${locBlock(u)}
     <div class="res-h" style="margin-top:18px"><h2>Que serviço procuras?</h2>${S.d.cat !== 'todos' ? `<button class="lnk" data-a="d-cat" data-k="todos">Limpar</button>` : ''}</div>
@@ -4597,8 +4599,8 @@ const A = {
   'open-filters': () => openSheet({ type: 'filters' }),
   spec: (el) => { const k = el.dataset.k; const a = S.filters.specialties; S.filters.specialties = a.includes(k) ? a.filter((x) => x !== k) : [...a, k]; render(true); },
   modality: (el) => { S.filters.modality = el.dataset.k; render(true); },
-  'set-filter': (el) => { const k = el.dataset.k; let v = el.dataset.v; if (k !== 'serviceType') v = +v; S.filters[k] = v; renderSheet(); render(true); },
-  'clear-filters': () => { S.filters = { city: '', specialties: [], maxPrice: 150, minRating: 0, minExp: 0, serviceType: '', modality: 'todos', sort: S.filters.sort }; S.q = ''; if (S.sheet) renderSheet(); render(true); },
+  'set-filter': (el) => { const k = el.dataset.k; let v = el.dataset.v; if (k !== 'serviceType' && k !== 'proGender') v = +v; S.filters[k] = v; renderSheet(); render(true); },
+  'clear-filters': () => { S.filters = { city: '', specialties: [], maxPrice: 150, minRating: 0, minExp: 0, serviceType: '', modality: 'todos', sort: S.filters.sort, proGender: '' }; S.q = ''; if (S.sheet) renderSheet(); render(true); },
   ptab: (el) => { S.profileTab = el.dataset.k; render(true); },
   'open-post': (el) => openSheet({ type: 'post', id: el.dataset.id }),
   contact: (el, ev) => { ev.preventDefault(); const u = requireUser(); if (!u) return; if (!feature('messaging')) return toast('As mensagens estão temporariamente desativadas.', 'err'); const id = el.dataset.id; if (!id || id === u.id) return; const c = convBetween(u.id, id); S.activeConv = c.id; go('mensagens'); if (S.route.name === 'mensagens') render(); },
