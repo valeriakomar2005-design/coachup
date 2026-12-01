@@ -1487,7 +1487,7 @@ const svcLabel = (k) => ST().serviceTypes.find((s) => s.k === k)?.l || k;
 const postTypeOn = (k) => ST().postTypes[k] !== false && (k !== 'promocao' || feature('promotions'));
 
 /* ---------- regiões (correspondência por localidade, sem GPS) ---------- */
-const REGIONS = { Porto: 'Norte', Maia: 'Norte', Matosinhos: 'Norte', 'Vila Nova de Gaia': 'Norte', Braga: 'Norte', Viseu: 'Centro', Aveiro: 'Centro', Coimbra: 'Centro', Lisboa: 'Lisboa', 'Setúbal': 'Lisboa', Faro: 'Algarve', Funchal: 'Madeira', 'Ponta Delgada': 'Açores', Gondomar: 'Norte', Valongo: 'Norte', 'Póvoa de Varzim': 'Norte', 'Guimarães': 'Norte', 'Viana do Castelo': 'Norte', Leiria: 'Centro', Oeiras: 'Lisboa', Cascais: 'Lisboa', Sintra: 'Lisboa', Almada: 'Lisboa', 'Évora': 'Alentejo', Albufeira: 'Algarve', 'Portimão': 'Algarve', Lagos: 'Algarve' };
+const REGIONS = { Porto: 'Norte', Maia: 'Norte', Matosinhos: 'Norte', 'Vila Nova de Gaia': 'Norte', Braga: 'Norte', Viseu: 'Centro', Aveiro: 'Centro', Coimbra: 'Centro', Lisboa: 'Lisboa', 'Setúbal': 'Lisboa', Faro: 'Algarve', Funchal: 'Madeira', 'Ponta Delgada': 'Açores', Gondomar: 'Norte', Valongo: 'Norte', 'Póvoa de Varzim': 'Norte', Penafiel: 'Norte', 'Guimarães': 'Norte', 'Viana do Castelo': 'Norte', Leiria: 'Centro', Oeiras: 'Lisboa', Cascais: 'Lisboa', Sintra: 'Lisboa', Almada: 'Lisboa', 'Évora': 'Alentejo', Albufeira: 'Algarve', 'Portimão': 'Algarve', Lagos: 'Algarve' };
 const regionOf = (c) => REGIONS[c] || null;
 
 /* ---------- equipa (staff) e permissões ---------- */
@@ -1697,7 +1697,7 @@ const PLACES = [
   ['Campanhã', 'zona', 41.1486, -8.5853, 'Porto'], ['Baixa do Porto', 'zona', 41.1466, -8.6106, 'Porto'], ['Ramalde', 'zona', 41.1716, -8.6436, 'Porto'], ['Aldoar', 'zona', 41.1685, -8.6681, 'Porto'],
   ['Matosinhos', 'cidade', 41.1844, -8.6963, 'Matosinhos'], ['Leça da Palmeira', 'zona', 41.1916, -8.7037, 'Matosinhos'], ['Senhora da Hora', 'zona', 41.1872, -8.6528, 'Matosinhos'],
   ['Maia', 'cidade', 41.2357, -8.6199, 'Maia'], ['Vila Nova de Gaia', 'cidade', 41.1239, -8.6118, 'Vila Nova de Gaia'], ['Gondomar', 'cidade', 41.1440, -8.5322, 'Gondomar'], ['Valongo', 'cidade', 41.1886, -8.4985, 'Valongo'],
-  ['Póvoa de Varzim', 'cidade', 41.3833, -8.7600, 'Póvoa de Varzim'], ['Braga', 'cidade', 41.5454, -8.4265, 'Braga'], ['Guimarães', 'cidade', 41.4425, -8.2918, 'Guimarães'], ['Viana do Castelo', 'cidade', 41.6918, -8.8344, 'Viana do Castelo'],
+  ['Póvoa de Varzim', 'cidade', 41.3833, -8.7600, 'Póvoa de Varzim'], ['Penafiel', 'cidade', 41.2083, -8.2833, 'Penafiel'], ['Braga', 'cidade', 41.5454, -8.4265, 'Braga'], ['Guimarães', 'cidade', 41.4425, -8.2918, 'Guimarães'], ['Viana do Castelo', 'cidade', 41.6918, -8.8344, 'Viana do Castelo'],
   ['Aveiro', 'cidade', 40.6405, -8.6538, 'Aveiro'], ['Coimbra', 'cidade', 40.2033, -8.4103, 'Coimbra'], ['Viseu', 'cidade', 40.6566, -7.9125, 'Viseu'], ['Leiria', 'cidade', 39.7436, -8.8071, 'Leiria'],
   ['Lisboa', 'cidade', 38.7223, -9.1393, 'Lisboa'], ['Alvalade', 'zona', 38.7509, -9.1404, 'Lisboa'], ['Parque das Nações', 'zona', 38.7680, -9.0940, 'Lisboa'], ['Baixa de Lisboa', 'zona', 38.7107, -9.1365, 'Lisboa'],
   ['Belém', 'zona', 38.6979, -9.2063, 'Lisboa'], ['Campo de Ourique', 'zona', 38.7187, -9.1650, 'Lisboa'], ['Benfica', 'zona', 38.7499, -9.2008, 'Lisboa'], ['Cedofeita', 'zona', 41.1530, -8.6205, 'Porto'], ['Avenidas Novas', 'zona', 38.7379, -9.1466, 'Lisboa'],
@@ -1705,7 +1705,7 @@ const PLACES = [
   ['Setúbal', 'cidade', 38.5244, -8.8882, 'Setúbal'], ['Évora', 'cidade', 38.5714, -7.9135, 'Évora'], ['Faro', 'cidade', 37.0194, -7.9322, 'Faro'], ['Albufeira', 'cidade', 37.0889, -8.2503, 'Albufeira'],
   ['Portimão', 'cidade', 37.1386, -8.5378, 'Portimão'], ['Lagos', 'cidade', 37.1028, -8.6730, 'Lagos'], ['Funchal', 'cidade', 32.6669, -16.9241, 'Funchal'], ['Ponta Delgada', 'cidade', 37.7412, -25.6756, 'Ponta Delgada'],
 ];
-const POSTAL = [[4000, 4369, 'Porto'], [4400, 4439, 'Vila Nova de Gaia'], [4450, 4469, 'Matosinhos'], [4470, 4479, 'Maia'], [4420, 4420, 'Gondomar'], [4440, 4440, 'Valongo'], [4490, 4499, 'Póvoa de Varzim'], [4700, 4719, 'Braga'],
+const POSTAL = [[4000, 4369, 'Porto'], [4400, 4439, 'Vila Nova de Gaia'], [4450, 4469, 'Matosinhos'], [4470, 4479, 'Maia'], [4420, 4420, 'Gondomar'], [4440, 4440, 'Valongo'], [4490, 4499, 'Póvoa de Varzim'], [4560, 4564, 'Penafiel'], [4700, 4719, 'Braga'],
   [4800, 4839, 'Guimarães'], [4900, 4935, 'Viana do Castelo'], [3800, 3829, 'Aveiro'], [3000, 3049, 'Coimbra'], [3500, 3519, 'Viseu'], [2400, 2419, 'Leiria'], [1000, 1999, 'Lisboa'], [2750, 2779, 'Cascais'],
   [2780, 2799, 'Oeiras'], [2800, 2829, 'Almada'], [2710, 2714, 'Sintra'], [2900, 2929, 'Setúbal'], [7000, 7009, 'Évora'], [8000, 8099, 'Faro'], [8200, 8201, 'Albufeira'], [8500, 8501, 'Portimão'], [8600, 8601, 'Lagos'],
   [9000, 9099, 'Funchal'], [9500, 9599, 'Ponta Delgada']];
@@ -2098,7 +2098,7 @@ const BORDER = [[41.87, -8.87], [42.04, -8.64], [42.15, -8.2], [41.9, -7.9], [41
 const RIVERS = [[[41.14, -8.67], [41.12, -8.5], [41.1, -8.25], [41.15, -7.85], [41.17, -7.5], [41.05, -7.05], [41.05, -6.85]], [[38.92, -8.98], [39.25, -8.6], [39.45, -8.2], [39.47, -7.85], [39.65, -7.53]], [[40.15, -8.87], [40.2, -8.42], [40.3, -8.2]]];
 const ROADS = [[[38.76, -9.11], [39.25, -8.7], [39.74, -8.75], [40.2, -8.43], [40.6, -8.58], [41.1, -8.6], [41.17, -8.61]], [[38.65, -9.15], [38.4, -8.75], [37.75, -8.38], [37.2, -8.2]], [[41.17, -8.61], [41.35, -8.5], [41.55, -8.43]],
   [[37.1, -8.67], [37.1, -8.3], [37.05, -7.95], [37.2, -7.45]], [[41.17, -8.65], [41.4, -8.73], [41.69, -8.83]], [[40.62, -8.62], [40.66, -7.91]], [[38.65, -8.9], [38.57, -7.91]], [[41.17, -8.6], [41.27, -7.75]], [[38.75, -9.13], [38.73, -9.42]], [[41.18, -8.7], [41.24, -8.62]]];
-const URBAN = { Lisboa: 7, Porto: 5, 'Vila Nova de Gaia': 4, Matosinhos: 3, Maia: 3, Braga: 4, Coimbra: 3.5, Aveiro: 3, Faro: 2.5, 'Setúbal': 3, Leiria: 2.5, Viseu: 2.5, 'Évora': 2, Almada: 3, Cascais: 2.5, Oeiras: 2.5, Sintra: 2, 'Guimarães': 2.5, 'Viana do Castelo': 2.2, 'Póvoa de Varzim': 2, Gondomar: 2.5, Valongo: 2, Albufeira: 2, 'Portimão': 2, Lagos: 1.6 };
+const URBAN = { Lisboa: 7, Porto: 5, 'Vila Nova de Gaia': 4, Matosinhos: 3, Maia: 3, Braga: 4, Coimbra: 3.5, Aveiro: 3, Faro: 2.5, 'Setúbal': 3, Leiria: 2.5, Viseu: 2.5, 'Évora': 2, Almada: 3, Cascais: 2.5, Oeiras: 2.5, Sintra: 2, 'Guimarães': 2.5, 'Viana do Castelo': 2.2, 'Póvoa de Varzim': 2, Penafiel: 1.8, Gondomar: 2.5, Valongo: 2, Albufeira: 2, 'Portimão': 2, Lagos: 1.6 };
 const MAJOR = ['Lisboa', 'Porto', 'Braga', 'Coimbra', 'Faro', 'Aveiro', 'Évora', 'Viseu', 'Leiria'];
 
 class MapView {
@@ -2199,7 +2199,7 @@ const stars = (n) => `<span class="stars">${[1, 2, 3, 4, 5].map((i) => ic('star'
 const statusPill = (s) => `<span class="status st-${s}">${STATUS[s]}</span>`;
 const verified = (pro) => pro?.verified ? `<span class="verified" title="Perfil verificado">${ic('badge')}</span>` : '';
 const isFeatured = (pro) => !!(pro.featuredUntil && pro.featuredUntil >= ymd(new Date()));
-const CITIES = ['Aveiro', 'Braga', 'Coimbra', 'Faro', 'Lisboa', 'Maia', 'Matosinhos', 'Porto', 'Setúbal', 'Viseu', 'Vila Nova de Gaia', 'Funchal', 'Ponta Delgada'];
+const CITIES = ['Aveiro', 'Braga', 'Coimbra', 'Faro', 'Lisboa', 'Maia', 'Matosinhos', 'Porto', 'Setúbal', 'Viseu', 'Vila Nova de Gaia', 'Póvoa de Varzim', 'Penafiel', 'Funchal', 'Ponta Delgada'];
 const emptyState = (icon, title, text, cta = '') => `<div class="empty">${`<div class="ic-soft">${ic(icon)}</div>`}<h3>${title}</h3><p>${text}</p>${cta ? `<div class="mt16">${cta}</div>` : ''}</div>`;
 const backBtn = (to) => `<button class="icon-btn" data-a="back" data-to="${to || ''}" aria-label="Voltar">${ic('arrowL')}</button>`;
 const logo = (v = '') => `<a href="#inicio" class="logo ${v}" aria-label="CoachUp"><img src="${__IMG[v.includes('white') ? 'logo-white' : 'logo']}" alt="CoachUp"></a>`;
