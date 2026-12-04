@@ -13,7 +13,9 @@ Aplicação web que liga clientes a personal trainers e outros profissionais de 
 ## Notas
 
 - As contas e os dados ficam guardados no navegador de cada pessoa (`localStorage`). Não há base de dados partilhada.
-- A área de administração abre em `#developer`. A primeira conta de administrador é criada nesse ecrã, com palavra-passe forte.
+- A administração é um site à parte, em `admin/` (por exemplo `https://valeriakomar2005-design.github.io/coachup/admin/`). O site público já não tem entrada para a administração.
+- Os dois sites usam o mesmo código: `admin/index.html` é gerado a partir de `index.html` com `python3 scripts/build-admin.py`. Corre-o sempre que mudares `index.html`.
+- A primeira conta de administrador é criada no ecrã "Configuração inicial" do site de administração, com palavra-passe forte. A conta de avaliação do projeto (`avaliacao@coachup.pt`) continua a existir e não conta para esse limite.
 - As funções de IA (perguntas personalizadas e análise de compatibilidade) só funcionam dentro do Claude. Fora dele ficam escondidas e o resto da app funciona normalmente.
 
 ## Base de dados (Supabase)
