@@ -1111,6 +1111,9 @@ button.tr:hover{background:var(--ice)}
 .base-sum dt{color:var(--muted)}
 .base-sum dd{font-weight:700;color:var(--navy)}
 .ai-q-box{margin-top:16px;border:1px dashed #9FD2F7;background:#fff;border-radius:var(--r-lg);padding:14px}
+.tr.tr4{grid-template-columns:minmax(0,1.8fr) 1.3fr 1fr 1fr}
+.tr.tr5{grid-template-columns:minmax(0,1.4fr) 1fr .8fr .8fr 1.1fr}
+@media(max-width:700px){.tr.tr4,.tr.tr5{grid-template-columns:1fr 1fr;row-gap:6px}.tr.tr4>span,.tr.tr5>span{display:block!important}.tr.tr4.th,.tr.tr5.th{display:none}}
 /* ===== Refinamentos de design ===== */
 :root{--sky-text:#1170B5;--dim:#6C7F96;--shadow-sm:0 1px 2px rgba(16,45,80,.06),0 4px 14px -6px rgba(16,45,80,.10)}
 body{font-size:15.5px;line-height:1.55;text-rendering:optimizeLegibility}
@@ -3529,9 +3532,9 @@ function coincideList(cc) {
    - Todas as ações ficam no registo de auditoria.
    ===================================================================== */
 Object.assign(ICONS, { list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>' });
-S.adm = { q: '', tab: 'todos', status: 'todos', proTab: 'pendente', contentTab: 'denuncias', cfgTab: 'especialidades', logTab: 'auditoria', logLevel: 'todos' };
+S.adm = { bkTab: 'todos', q: '', tab: 'todos', status: 'todos', proTab: 'pendente', contentTab: 'denuncias', cfgTab: 'especialidades', logTab: 'auditoria', logLevel: 'todos' };
 S.sudoUntil = 0;
-const ADM_SECTIONS = [['developer', 'grid', 'Dashboard', 'stats'], ['developer-utilizadores', 'users', 'Utilizadores', 'users'], ['developer-profissionais', 'badge', 'Profissionais', 'pros'], ['developer-conteudos', 'flag', 'Moderação', 'content'], ['developer-patrocinios', 'megaphone', 'Patrocínios', 'content'], ['developer-config', 'gear', 'Configuração', 'config'], ['developer-registos', 'terminal', 'Registos', 'logs']];
+const ADM_SECTIONS = [['developer', 'grid', 'Dashboard', 'stats'], ['developer-utilizadores', 'users', 'Utilizadores', 'users'], ['developer-profissionais', 'badge', 'Profissionais', 'pros'], ['developer-marcacoes', 'calendar', 'Marcações', 'stats'], ['developer-zonas', 'pin', 'Zonas e procura', 'stats'], ['developer-conteudos', 'flag', 'Moderação', 'content'], ['developer-patrocinios', 'megaphone', 'Patrocínios', 'content'], ['developer-config', 'gear', 'Configuração', 'config'], ['developer-registos', 'terminal', 'Registos', 'logs']];
 const staffExists = () => DB.users.some((u) => u.staff);
 const sudoOk = () => Date.now() < S.sudoUntil;
 function touchSudo() { if (sudoOk()) S.sudoUntil = Date.now() + 15 * 60e3; }
@@ -3565,7 +3568,7 @@ function vDeveloper(u, route) {
   if (!sudoOk()) return { bare: true, html: admGate(ic('key'), 'Confirma a tua identidade', 'Introduz a tua palavra-passe para entrar na área de administração. A sessão administrativa expira após 15 minutos sem atividade.', `<form data-f="sudo" class="mt16" novalidate style="width:100%">${pwField('password', 'Palavra-passe', 'current-password')}<span class="ferr" data-err="form"></span><button class="btn btn-lime btn-block" type="submit">${ic('shield')} Continuar</button></form>`) };
   const sec = ADM_SECTIONS.find((s) => s[0] === name) || ADM_SECTIONS[0];
   if (!can(u, sec[3])) return { bare: true, html: admShell(u, name, emptyState('lock', 'Sem permissão', `O teu perfil (${STAFF_LABEL[u.staff]}) não tem acesso a esta secção.`)) };
-  const html = { developer: admDashboard, 'developer-utilizadores': admUsers, 'developer-profissionais': admPros, 'developer-conteudos': admContent, 'developer-patrocinios': admSponsors, 'developer-config': admConfig, 'developer-registos': admLogs }[sec[0]](u);
+  const html = { developer: admDashboard, 'developer-utilizadores': admUsers, 'developer-profissionais': admPros, 'developer-conteudos': admContent, 'developer-marcacoes': admBookings, 'developer-zonas': admZones, 'developer-patrocinios': admSponsors, 'developer-config': admConfig, 'developer-registos': admLogs }[sec[0]](u);
   return { bare: true, html: admShell(u, sec[0], html) };
 }
 const admGate = (icon, title, text, cta) => `<div class="auth-wrap"><div class="hero-art" style="position:fixed">${heroArt()}</div><div class="auth view card" style="padding:28px"><div class="row between">${logo()}<span class="adm-badge">${ic('shield')} Developer</span></div><div class="ic-soft mt24" style="width:56px;height:56px;border-radius:18px">${icon}</div><h1 class="auth-title mt16" style="font-size:28px">${title}</h1><p class="muted mt8">${text}</p><div class="mt16">${cta}</div></div></div>`;
@@ -3610,7 +3613,7 @@ function admDashboard() {
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
   return `${pageHead('Dashboard <span class="it">administrativo</span>', `Dados reais desta instalação · atualizado ${fmtTime(nowISO())}`)}
     ${evalGuide()}
-    ${(() => { const t = [['badge', 'Profissionais a validar', DB.pros.filter((p) => p.verificationStatus === 'pendente').length, 'developer-profissionais', 'proTab', 'pendente'], ['handshake', 'Profissionais sem compatibilidade', DB.pros.filter((p) => !compatOf(p)).length, 'developer-profissionais', 'proTab', 'sem_compat'], ['flag', 'Denúncias abertas', DB.reports.filter((r) => r.status === 'aberta').length, 'developer-conteudos', 'contentTab', 'denuncias'], ['mail', 'Emails por confirmar', DB.users.filter((u) => !u.staff && !u.emailVerified).length, 'developer-utilizadores', 'status', 'email']].filter((x) => x[2] > 0); return `<div class="card" style="margin-bottom:16px"><div class="row between"><b>${ic('list')} A tratar agora</b><span class="xs muted">${t.length ? t.reduce((s, x) => s + x[2], 0) + ' pendentes' : 'Tudo em dia'}</span></div>${t.length ? t.map(([i, l, n, r, k, v]) => `<button class="list-row" style="width:100%;text-align:left" data-a="adm-go" data-r="${r}" data-k="${k}" data-v="${v}"><span class="ic">${ic(i)}</span><span class="grow small b">${l}</span><span class="tag" style="color:var(--amber)">${n}</span>${ic('chevR')}</button>`).join('') : `<p class="small muted mt8">${ic('check')} Não há validações, denúncias nem contas por tratar.</p>`}</div>`; })()}
+    ${(() => { const t = [['badge', 'Profissionais a validar', DB.pros.filter((p) => p.verificationStatus === 'pendente').length, 'developer-profissionais', 'proTab', 'pendente'], ['handshake', 'Profissionais sem compatibilidade', DB.pros.filter((p) => !compatOf(p)).length, 'developer-profissionais', 'proTab', 'sem_compat'], ['clock', 'Pedidos sem resposta há mais de 24 h', DB.bookings.filter(bkLate).length, 'developer-marcacoes', 'bkTab', 'atraso'], ['flag', 'Denúncias abertas', DB.reports.filter((r) => r.status === 'aberta').length, 'developer-conteudos', 'contentTab', 'denuncias'], ['mail', 'Emails por confirmar', DB.users.filter((u) => !u.staff && !u.emailVerified).length, 'developer-utilizadores', 'status', 'email']].filter((x) => x[2] > 0); return `<div class="card" style="margin-bottom:16px"><div class="row between"><b>${ic('list')} A tratar agora</b><span class="xs muted">${t.length ? t.reduce((s, x) => s + x[2], 0) + ' pendentes' : 'Tudo em dia'}</span></div>${t.length ? t.map(([i, l, n, r, k, v]) => `<button class="list-row" style="width:100%;text-align:left" data-a="adm-go" data-r="${r}" data-k="${k}" data-v="${v}"><span class="ic">${ic(i)}</span><span class="grow small b">${l}</span><span class="tag" style="color:var(--amber)">${n}</span>${ic('chevR')}</button>`).join('') : `<p class="small muted mt8">${ic('check')} Não há validações, denúncias nem contas por tratar.</p>`}</div>`; })()}
     <div class="kpis">${k.map(([i, l, n]) => `<div class="stat"><div class="lb"><span class="ic-circ">${ic(i)}</span>${l}</div><div class="v num">${n}</div></div>`).join('')}</div>
     <div class="grid-auto mt16" style="gap:16px"><div class="card"><div class="b">Novas contas</div><div class="xs muted">Últimos 14 dias</div>${barChart(perDay(us, 'createdAt'), 'Novas contas por dia')}</div>
       <div class="card"><div class="b">Pedidos de contratação</div><div class="xs muted">Últimos 14 dias</div>${barChart(perDay(DB.bookings, 'createdAt'), 'Pedidos por dia')}</div>
@@ -3624,6 +3627,8 @@ function evalGuide() {
   const pend = DB.pros.filter((p) => p.verificationStatus === 'pendente').length; const rep = DB.reports.filter((r) => r.status === 'aberta').length;
   const items = [['developer-utilizadores', 'users', 'Utilizadores', `${DB.users.length} contas: pesquisar, ver detalhe, suspender, alterar perfis`],
     ['developer-profissionais', 'badge', 'Profissionais', `Validar certificados e cédulas${pend ? ` · ${pend} por validar` : ''}`],
+    ['developer-marcacoes', 'calendar', 'Marcações', 'Todos os pedidos, pedidos sem resposta e taxa de aceitação'],
+    ['developer-zonas', 'pin', 'Zonas e procura', 'Onde faltam profissionais e que objetivos estão por cobrir'],
     ['developer-conteudos', 'flag', 'Moderação', `Denúncias e publicações${rep ? ` · ${rep} abertas` : ''}`],
     ['developer-patrocinios', 'megaphone', 'Patrocínios', 'Criar, pausar e medir espaços patrocinados'],
     ['developer-config', 'gear', 'Configuração', 'Funcionalidades, especialidades, comissões e equipa'],
@@ -3637,6 +3642,59 @@ function evalGuide() {
 }
 
 /* ---------- utilizadores ---------- */
+/* ---------- administração: marcações ---------- */
+const bkLate = (b) => b.status === 'pendente' && Date.now() - new Date(b.createdAt) > 24 * 36e5;
+const bkPrice = (b) => DB.services.find((s) => s.id === b.serviceId)?.priceCents || 0;
+const admStat = (i, l, v, sub) => `<div class="stat"><div class="lb"><span class="ic-circ">${ic(i)}</span>${l}</div><div class="v num">${v}</div>${sub ? `<div class="xs muted">${sub}</div>` : ''}</div>`;
+function admBookings() {
+  const A = S.adm; const qv = A.q.trim().toLowerCase(); const all = DB.bookings;
+  const name = (id) => userById(id)?.name || '—';
+  const decided = all.filter((b) => ['aceite', 'concluido', 'recusado'].includes(b.status));
+  const okN = all.filter((b) => ['aceite', 'concluido'].includes(b.status)).length;
+  const rate = decided.length ? Math.round(okN / decided.length * 100) + '%' : '—';
+  const online = all.length ? Math.round(all.filter((b) => b.modality === 'online').length / all.length * 100) + '%' : '—';
+  const value = all.filter((b) => ['aceite', 'concluido'].includes(b.status)).reduce((s, b) => s + bkPrice(b), 0);
+  const tabs = [['todos', 'Todas'], ['atraso', 'Sem resposta +24 h'], ['pendente', 'Pendentes'], ['aceite', 'Confirmadas'], ['concluido', 'Concluídas'], ['canceladas', 'Recusadas e canceladas']];
+  const tf = { atraso: bkLate, pendente: (b) => ['pendente', 'contraproposta'].includes(b.status), aceite: (b) => b.status === 'aceite', concluido: (b) => b.status === 'concluido', canceladas: (b) => ['recusado', 'cancelado'].includes(b.status) }[A.bkTab];
+  let list = all.slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  if (tf) list = list.filter(tf);
+  if (qv) list = list.filter((b) => (name(b.clientId) + ' ' + name(b.proId) + ' ' + (b.serviceTitle || '')).toLowerCase().includes(qv));
+  const slow = Object.entries(all.filter(bkLate).reduce((m, b) => ((m[b.proId] = (m[b.proId] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const col = { pendente: 'var(--amber)', contraproposta: 'var(--amber)', aceite: 'var(--sky-text)', concluido: 'var(--green, #1E9E62)', recusado: 'var(--red)', cancelado: 'var(--muted)' };
+  return `${pageHead('Gestão de <span class="it">marcações</span>', `${all.length} pedidos de contratação`)}
+    <div class="kpis">${admStat('calendar', 'Pedidos', all.length)}${admStat('clock', 'Sem resposta +24 h', all.filter(bkLate).length, 'Pedidos à espera do profissional')}${admStat('check', 'Taxa de aceitação', rate, `${okN} de ${decided.length} decididos`)}${admStat('globe', 'Treino online', online, 'dos pedidos')}${admStat('euro', 'Valor confirmado', euro(value), 'Preço de tabela dos serviços')}</div>
+    ${slow.length ? `<div class="card mt16"><b class="small">${ic('alert')} Profissionais com pedidos por responder há mais de 24 h</b>${slow.map(([id, n]) => `<div class="list-row"><span class="grow small">${esc(name(id))}</span><span class="tag" style="color:var(--amber)">${n} ${n === 1 ? 'pedido' : 'pedidos'}</span></div>`).join('')}<p class="xs muted mt8">Considera enviar-lhes um lembrete. Pedidos imediatos são cancelados automaticamente.</p></div>` : ''}
+    <div class="chips mt16">${tabs.map(([k, l]) => `<button class="chip ${A.bkTab === k ? 'on' : ''}" data-a="adm-set" data-k="bkTab" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="input-ic mt12">${ic('search')}<input class="input" id="adm-q" data-in="adm-q" value="${esc(A.q)}" placeholder="Pesquisar por cliente, profissional ou serviço" autocomplete="off"></div>
+    <div class="tbl mt16"><div class="tr tr4 th"><span>Cliente → Profissional</span><span>Serviço</span><span>Data</span><span>Estado</span></div>
+    ${list.slice(0, 200).map((b) => `<div class="tr tr4"><span class="small"><b>${esc(name(b.clientId))}</b> <span class="muted">→</span> ${esc(name(b.proId))}${b.immediate ? ` <span class="tag">${ic('zap')}Imediato</span>` : ''}</span><span class="small">${esc(b.serviceTitle || '—')}<span class="xs muted" style="display:block">${b.modality === 'online' ? 'Online' : 'Presencial'}${bkPrice(b) ? ' · ' + euro(bkPrice(b)) : ''}</span></span><span class="xs">${b.date ? fmtDate(b.date) : '—'}${b.time ? ' · ' + esc(b.time) : ''}</span><span><span class="tag" style="color:${col[b.status] || 'inherit'}">${STATUS[b.status] || esc(b.status)}</span>${bkLate(b) ? `<span class="xs" style="display:block;color:var(--amber)">Sem resposta há ${Math.floor((Date.now() - new Date(b.createdAt)) / 36e5)} h</span>` : ''}</span></div>`).join('') || `<p class="muted small" style="padding:16px">Nenhuma marcação encontrada.</p>`}</div>
+    ${list.length > 200 ? `<p class="xs muted mt8">A mostrar as 200 mais recentes de ${list.length}.</p>` : ''}`;
+}
+
+/* ---------- administração: zonas e procura ---------- */
+function admZones() {
+  const pros = visiblePros(); const clients = DB.users.filter((u) => u.role === 'client' && !u.staff);
+  const cityOf = (u) => u.city || u.prefs?.city || '';
+  const cities = [...new Set([...CITIES, ...pros.map((p) => p.city), ...clients.map(cityOf)].filter(Boolean))];
+  const rows = cities.map((c) => {
+    const np = pros.filter((p) => p.city === c).length; const nc = clients.filter((u) => cityOf(u) === c).length;
+    const nb = DB.bookings.filter((b) => proByUser(b.proId)?.city === c).length;
+    const online = pros.filter((p) => p.city === c && p.modalities.includes('online')).length;
+    const st = !np && !nc ? ['Sem atividade', 'var(--muted)', 0] : !np ? ['Faltam profissionais', 'var(--red)', 3] : nc / np > 5 ? ['Procura alta', 'var(--amber)', 2] : ['Equilibrada', 'var(--green, #1E9E62)', 1];
+    return { c, np, nc, nb, online, st };
+  }).sort((a, b) => b.st[2] - a.st[2] || b.nc - a.nc || a.c.localeCompare(b.c));
+  const gaps = rows.filter((r) => r.st[2] >= 2);
+  const goals = CLIENT_GOALS.map(([k, l]) => ({ l, want: clients.filter((u) => (u.prefs?.mainGoals || []).includes(k)).length, have: pros.filter((p) => (compatOf(p)?.goals || []).includes(k)).length })).filter((g) => g.want || g.have).sort((a, b) => (b.want - b.have * 3) - (a.want - a.have * 3));
+  const wantMax = Math.max(1, ...goals.map((g) => g.want));
+  return `${pageHead('Zonas e <span class="it">procura</span>', 'Onde há clientes sem profissionais por perto')}
+    <div class="kpis">${admStat('pin', 'Localidades com atividade', rows.filter((r) => r.st[2]).length)}${admStat('alert', 'Zonas a reforçar', gaps.length, 'Sem PTs ou com procura alta')}${admStat('dumbbell', 'Profissionais visíveis', pros.length)}${admStat('globe', 'Dão treino online', pros.filter((p) => p.modalities.includes('online')).length, 'Cobrem todo o país')}</div>
+    ${gaps.length ? `<div class="card mt16"><b class="small">${ic('target')} Onde recrutar profissionais</b><p class="xs muted">Clientes nestas zonas têm poucas ou nenhumas opções presenciais. Até lá, mostra-lhes os profissionais online.</p>${gaps.map((r) => `<div class="list-row"><span class="grow small b">${esc(r.c)}</span><span class="xs muted">${r.nc} ${r.nc === 1 ? 'cliente' : 'clientes'} · ${r.np} PT</span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></div>`).join('')}</div>` : ''}
+    <div class="tbl mt16"><div class="tr tr5 th"><span>Localidade</span><span>Profissionais</span><span>Clientes</span><span>Pedidos</span><span>Situação</span></div>
+    ${rows.map((r) => `<div class="tr tr5"><span class="small b">${esc(r.c)}</span><span class="small num">${r.np}${r.online ? ` <span class="xs muted">(${r.online} online)</span>` : ''}</span><span class="small num">${r.nc}</span><span class="small num">${r.nb}</span><span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></span></div>`).join('')}</div>
+    <div class="card mt16"><b class="small">${ic('target')} Objetivos dos clientes vs. profissionais que os trabalham</b>
+    ${goals.length ? goals.map((g) => `<div class="bar-row mt12"><span style="width:150px" class="small">${esc(g.l)}</span><span class="bar"><i style="width:${g.want / wantMax * 100}%"></i></span><b class="small" style="width:120px;text-align:right">${g.want} cli. · ${g.have} PT</b></div>`).join('') : '<p class="small muted mt8">Ainda não há clientes com objetivos indicados.</p>'}
+    <p class="xs muted mt8">No topo ficam os objetivos com mais clientes e menos profissionais.</p></div>`;
+}
 function admUsers(me) {
   const A = S.adm; const qv = A.q.trim().toLowerCase();
   let list = DB.users.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -4377,7 +4435,7 @@ function route() {
 const VIEWS = {
   inicio: (u) => (u ? vFeed(u) : vHome()), women: vWomen, localizacao: vLocation, contacto: vContact, carreiras: vCareers, cookies: vCookies, 'design-system': vDesignSystem, entrar: vLogin, registo: vRegister, recuperar: vRecover, 'verificar-email': vVerify, onboarding: vOnboarding, feed: vFeed, explorar: vExplore,
   preferencias: vPreferences, estatisticas: vStats, publicacoes: vMyPosts, configuracoes: vSettings,
-  developer: vDeveloper, 'developer-utilizadores': vDeveloper, 'developer-profissionais': vDeveloper, 'developer-conteudos': vDeveloper, 'developer-config': vDeveloper, 'developer-registos': vDeveloper, 'developer-patrocinios': vDeveloper,
+  developer: vDeveloper, 'developer-utilizadores': vDeveloper, 'developer-profissionais': vDeveloper, 'developer-conteudos': vDeveloper, 'developer-config': vDeveloper, 'developer-registos': vDeveloper, 'developer-patrocinios': vDeveloper, 'developer-marcacoes': vDeveloper, 'developer-zonas': vDeveloper,
   pro: (u, r) => vPro(u, r.id), mensagens: vMessages, pedidos: vRequests, painel: (u) => (u.role === 'pro' ? vDashPro(u) : u.role === 'staff' ? vSettings(u) : vDashClient(u)),
   'editar-perfil': vEditProfile, servicos: vServices, disponibilidade: vAvailability, publicar: vCompose, avaliacoes: vReviews, favoritos: vFavorites,
   notificacoes: vNotifications, planos: vPlans, privacidade: vPrivacy, 'politica-privacidade': vPolicy, termos: vTerms,
