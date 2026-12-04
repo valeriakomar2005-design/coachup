@@ -15,3 +15,12 @@ Aplicação web que liga clientes a personal trainers e outros profissionais de 
 - As contas e os dados ficam guardados no navegador de cada pessoa (`localStorage`). Não há base de dados partilhada.
 - A área de administração abre em `#developer`. A primeira conta de administrador é criada nesse ecrã, com palavra-passe forte.
 - As funções de IA (perguntas personalizadas e análise de compatibilidade) só funcionam dentro do Claude. Fora dele ficam escondidas e o resto da app funciona normalmente.
+
+## Base de dados (Supabase)
+
+O ficheiro `supabase/schema.sql` cria a base de dados completa: perfis, profissionais, serviços, marcações, mensagens, avaliações, favoritos, notificações, comunidade, denúncias, patrocínios e registo da administração, com regras de segurança (RLS) em todas as tabelas.
+
+1. Cria um projeto em supabase.com, na região **Europe (Frankfurt)**.
+2. Abre **SQL Editor**, cola o conteúdo de `supabase/schema.sql` e carrega em **Run**.
+
+Os dados de saúde ficam numa tabela à parte: só o próprio cliente os vê, e um profissional só depois de aceitar uma marcação com esse cliente e com consentimento dado.
