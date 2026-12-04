@@ -1362,6 +1362,8 @@ const Auth = {
     if (!expired && !s.persistent) { const t = tabStore.get(); if (t !== undefined && t !== s.tab) expired = true; }
     if (!expired && u.status !== 'ativo') { expired = true; logEvent('security', 'auth', 'Sessão terminada: conta suspensa', u.id); }
     if (expired) { DB.session = null; Repo.save(); return null; }
+    // No site público, uma sessão de administração é ignorada (continua válida no site da administração).
+    if (!ADMIN_SITE && u.role === 'staff') return null;
     return u;
   },
   validatePassword(pw, strong = false) {
