@@ -252,13 +252,15 @@ create trigger on_auth_user_created after insert on auth.users
   for each row execute function handle_new_user();
 
 -- Impede que um utilizador se promova a administrador sozinho
+-- As proteções só se aplicam a pedidos vindos da app (papéis anon/authenticated).
+-- O dono, no SQL Editor do Supabase, pode sempre fazer estas alterações.
 create or replace function guard_profile_role() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security invoker set search_path = public as $$
 begin
-  if new.role is distinct from old.role and not is_staff() then
+  if current_user in ('anon', 'authenticated') and new.role is distinct from old.role and not is_staff() then
     raise exception 'Só a administração pode mudar o tipo de conta.';
   end if;
-  if new.status is distinct from old.status and not is_staff() then
+  if current_user in ('anon', 'authenticated') and new.status is distinct from old.status and not is_staff() then
     raise exception 'Só a administração pode suspender contas.';
   end if;
   new.updated_at := now();
@@ -269,9 +271,9 @@ create trigger profiles_guard before update on profiles
 
 -- O PT não pode validar o próprio perfil
 create or replace function guard_pro_verification() returns trigger
-language plpgsql security definer set search_path = public as $$
+language plpgsql security invoker set search_path = public as $$
 begin
-  if new.verification_status is distinct from old.verification_status and not is_staff()
+  if current_user in ('anon', 'authenticated') and new.verification_status is distinct from old.verification_status and not is_staff()
      and new.verification_status = 'verificado' then
     raise exception 'Só a administração pode validar um profissional.';
   end if;
