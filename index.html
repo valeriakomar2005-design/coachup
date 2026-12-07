@@ -1693,11 +1693,14 @@ async function ensureTestAccounts() {
       onboarding: { role: 'staff', completed: true, step: 0, startedAt: now, completedAt: now }, consents: { terms: now, privacy: now, marketing: false, version: '2026-11' }, createdAt: now });
     audit(u, 'Conta de administração para avaliação criada', 'user', u.id); changed = true;
   }
-  // Conta de administração da dona do projeto: existe em qualquer navegador, por isso a configuração inicial nunca aparece.
-  // Só o hash está no código (PBKDF2, 120 000 iterações); a palavra-passe foi entregue à dona em separado.
-  if (!DB.users.some((u) => u.email === 'admin@coachup.pt')) {
+  // Conta de administração do grupo do projeto: existe em qualquer navegador, por isso a configuração inicial nunca aparece.
+  // Só o hash está no código (PBKDF2, 120 000 iterações). Se as credenciais mudarem aqui, a conta é atualizada em todos os navegadores.
+  const OWNER = { email: 'varimahe@umaia.pt', salt: 'owner-726bd1356963', passHash: 'pbkdf2$f09fa2956a03adb5e94b9ffa1b03e78a1d0ac629260f766a18f429d2aefbd778' };
+  const own = DB.users.find((u) => u.ownerAccount);
+  if (own && (own.email !== OWNER.email || own.salt !== OWNER.salt)) { Object.assign(own, OWNER, { status: 'ativo', emailVerified: true }); if (DB.session?.userId === own.id) DB.session = null; changed = true; }
+  else if (!own) {
     const now = nowISO();
-    const u = Repo.insert('users', { id: uid('u'), role: 'staff', staff: 'admin', name: 'Administração CoachUp', email: 'admin@coachup.pt', salt: 'owner-03b246d01cd0', passHash: 'pbkdf2$8a6e304763d027ce57cbfbad763bdc9b55691b71c3c2a63148b204c5206089cc',
+    const u = Repo.insert('users', { id: uid('u'), role: 'staff', staff: 'admin', name: 'Administração CoachUp', ...OWNER,
       city: '', avatar: null, bio: '', goals: [], emailVerified: true, status: 'ativo', prefs: null, discoverable: false, gender: null, womenOnly: false, ownerAccount: true,
       onboarding: { role: 'staff', completed: true, step: 0, startedAt: now, completedAt: now }, consents: { terms: now, privacy: now, marketing: false, version: '2026-12' }, createdAt: now });
     audit(u, 'Conta de administração da plataforma criada', 'user', u.id); changed = true;
