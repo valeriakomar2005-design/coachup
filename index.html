@@ -1118,6 +1118,17 @@ button.tr:hover{background:var(--ice)}
 .legal-sheet .legal{box-shadow:none;border:0;padding:0}
 .legal-sheet h1{font-size:24px}
 #sheet-root .sheet-h .chips{flex-wrap:wrap}
+.zn-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:middle;background:#9AA9BC}
+.zn-dot.zn-red,.mk.zn-red .mk-pin{background:#E5484D}.zn-dot.zn-amber,.mk.zn-amber .mk-pin{background:#F0A020}.zn-dot.zn-green,.mk.zn-green .mk-pin{background:#1E9E62}.zn-dot.zn-off,.mk.zn-off .mk-pin{background:#9AA9BC}
+.mk.zn .mk-pin{border-color:#fff;color:#fff;font-size:12px;display:grid;place-items:center}
+.mk.zn-off{transform:scale(.72);opacity:.85}.mk.zn-red,.mk.zn-amber{z-index:3}
+.zn-legend{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);font-size:13px}
+.sp-idea{margin-top:24px;background:var(--ice);border:1px solid #CFE7FB;border-radius:var(--r-lg);padding:20px}
+.sp-idea h3{display:flex;gap:8px;align-items:center;font-size:18px;color:var(--navy)}
+.sp-goals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:14px}
+.sp-goals>div{display:grid;gap:6px;align-content:start}
+.sp-rules{margin-top:16px}.sp-rules ul{margin-top:6px;padding-left:18px;display:grid;gap:4px;font-size:13.5px;color:var(--text2)}
+@media(max-width:760px){.sp-goals{grid-template-columns:1fr}}
 /* ===== Refinamentos de design ===== */
 :root{--sky-text:#1170B5;--dim:#6C7F96;--shadow-sm:0 1px 2px rgba(16,45,80,.06),0 4px 14px -6px rgba(16,45,80,.10)}
 body{font-size:15.5px;line-height:1.55;text-rendering:optimizeLegibility}
@@ -2050,7 +2061,7 @@ class MapView {
     // marcadores (com agrupamento quando se sobrepõem)
     const items = (this.o.items || []).map((it) => ({ ...it, p: this.P(it.lat, it.lon) })).filter((it) => it.p.x > -60 && it.p.y > -60 && it.p.x < W + 60 && it.p.y < H + 80);
     const groups = []; items.sort((a, b) => (a.id === this.sel) - (b.id === this.sel));
-    items.forEach((it) => { const g = it.id !== this.sel && groups.find((g) => !g.sel && Math.hypot(g.x - it.p.x, g.y - it.p.y) < 44); if (g) { g.items.push(it); } else groups.push({ x: it.p.x, y: it.p.y, items: [it], sel: it.id === this.sel }); });
+    items.forEach((it) => { const g = !this.o.noCluster && it.id !== this.sel && groups.find((g) => !g.sel && Math.hypot(g.x - it.p.x, g.y - it.p.y) < 44); if (g) { g.items.push(it); } else groups.push({ x: it.p.x, y: it.p.y, items: [it], sel: it.id === this.sel }); });
     let h = '';
     groups.forEach((g) => {
       if (g.items.length > 1) { h += `<button class="cluster" style="left:${g.x}px;top:${g.y}px" data-x="${g.x}" data-y="${g.y}" aria-label="${g.items.length} profissionais">${g.items.length}</button>`; return; }
@@ -3549,6 +3560,7 @@ function admBookings() {
 }
 
 /* ---------- administração: zonas e procura ---------- */
+const ZONE_ST = [['red', 'Faltam profissionais'], ['amber', 'Procura alta'], ['green', 'Equilibrada'], ['off', 'Sem atividade']];
 function admZones() {
   const pros = visiblePros(); const clients = DB.users.filter((u) => u.role === 'client' && !u.staff);
   const cityOf = (u) => u.city || u.prefs?.city || '';
@@ -3557,17 +3569,20 @@ function admZones() {
     const np = pros.filter((p) => p.city === c).length; const nc = clients.filter((u) => cityOf(u) === c).length;
     const nb = DB.bookings.filter((b) => proByUser(b.proId)?.city === c).length;
     const online = pros.filter((p) => p.city === c && p.modalities.includes('online')).length;
-    const st = !np && !nc ? ['Sem atividade', 'var(--muted)', 0] : !np ? ['Faltam profissionais', 'var(--red)', 3] : nc / np > 5 ? ['Procura alta', 'var(--amber)', 2] : ['Equilibrada', 'var(--green, #1E9E62)', 1];
+    const st = !np && !nc ? ['Sem atividade', 'var(--muted)', 0, 'off'] : !np ? ['Faltam profissionais', 'var(--red)', 3, 'red'] : nc / np > 5 ? ['Procura alta', 'var(--amber)', 2, 'amber'] : ['Equilibrada', 'var(--green, #1E9E62)', 1, 'green'];
     return { c, np, nc, nb, online, st };
   }).sort((a, b) => b.st[2] - a.st[2] || b.nc - a.nc || a.c.localeCompare(b.c));
+  S._zrows = rows.map((r) => ({ ...r, pl: cityPlace(r.c) })).filter((r) => r.pl);
   const gaps = rows.filter((r) => r.st[2] >= 2);
   const goals = CLIENT_GOALS.map(([k, l]) => ({ l, want: clients.filter((u) => (u.prefs?.mainGoals || []).includes(k)).length, have: pros.filter((p) => (compatOf(p)?.goals || []).includes(k)).length })).filter((g) => g.want || g.have).sort((a, b) => (b.want - b.have * 3) - (a.want - a.have * 3));
   const wantMax = Math.max(1, ...goals.map((g) => g.want));
   return `${pageHead('Zonas e <span class="it">procura</span>', 'Onde há clientes sem profissionais por perto')}
     <div class="kpis">${admStat('pin', 'Localidades com atividade', rows.filter((r) => r.st[2]).length)}${admStat('alert', 'Zonas a reforçar', gaps.length, 'Sem PTs ou com procura alta')}${admStat('dumbbell', 'Profissionais visíveis', pros.length)}${admStat('globe', 'Dão treino online', pros.filter((p) => p.modalities.includes('online')).length, 'Cobrem todo o país')}</div>
+    <div class="card mt16" style="padding:0;overflow:hidden"><div style="height:440px;position:relative"><div id="zmap" data-map="zones" style="position:absolute;inset:0"></div></div>
+      <div class="zn-legend">${ZONE_ST.map(([k, l]) => `<span><i class="zn-dot zn-${k}"></i>${l}</span>`).join('')}<span class="xs muted">O número em cada ponto é o de profissionais visíveis. Toca num ponto para ver o detalhe.</span></div></div>
     ${gaps.length ? `<div class="card mt16"><b class="small">${ic('target')} Onde recrutar profissionais</b><p class="xs muted">Clientes nestas zonas têm poucas ou nenhumas opções presenciais. Até lá, mostra-lhes os profissionais online.</p>${gaps.map((r) => `<div class="list-row"><span class="grow small b">${esc(r.c)}</span><span class="xs muted">${r.nc} ${r.nc === 1 ? 'cliente' : 'clientes'} · ${r.np} PT</span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></div>`).join('')}</div>` : ''}
     <div class="tbl mt16"><div class="tr tr5 th"><span>Localidade</span><span>Profissionais</span><span>Clientes</span><span>Pedidos</span><span>Situação</span></div>
-    ${rows.map((r) => `<div class="tr tr5"><span class="small b">${esc(r.c)}</span><span class="small num">${r.np}${r.online ? ` <span class="xs muted">(${r.online} online)</span>` : ''}</span><span class="small num">${r.nc}</span><span class="small num">${r.nb}</span><span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></span></div>`).join('')}</div>
+    ${rows.map((r) => `<div class="tr tr5"><span class="small b"><i class="zn-dot zn-${r.st[3]}"></i>${esc(r.c)}</span><span class="small num">${r.np}${r.online ? ` <span class="xs muted">(${r.online} online)</span>` : ''}</span><span class="small num">${r.nc}</span><span class="small num">${r.nb}</span><span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></span></div>`).join('')}</div>
     <div class="card mt16"><b class="small">${ic('target')} Objetivos dos clientes vs. profissionais que os trabalham</b>
     ${goals.length ? goals.map((g) => `<div class="bar-row mt12"><span style="width:150px" class="small">${esc(g.l)}</span><span class="bar"><i style="width:${g.want / wantMax * 100}%"></i></span><b class="small" style="width:120px;text-align:right">${g.want} cli. · ${g.have} PT</b></div>`).join('') : '<p class="small muted mt8">Ainda não há clientes com objetivos indicados.</p>'}
     <p class="xs muted mt8">No topo ficam os objetivos com mais clientes e menos profissionais.</p></div>`;
@@ -3844,6 +3859,13 @@ function vExplore(u) {
 function discoverWith(u, over) { const keep = { ...S.d.F }; Object.assign(S.d.F, over); const r = discover(u).rows; S.d.F = keep; return r; }
 let DMAP = null;
 const MAPS = {
+  zones(el) {
+    const rows = S._zrows || [];
+    const items = rows.map((r) => ({ id: 'z-' + r.c, lat: r.pl.lat, lon: r.pl.lon, label: `${r.c}: ${r.st[0]}`, cls: 'zn zn-' + r.st[3], html: `<b>${r.np}</b>` }));
+    const mv = new MapView(el, { items, center: { lat: 39.95, lon: -8.1 }, zoom: 6.6, legend: false, noCluster: true,
+      popup: (id) => { const r = rows.find((x) => 'z-' + x.c === id); if (!r) return ''; return `<button class="x" data-pop-x aria-label="Fechar">${ic('x')}</button><b style="display:block;padding-right:22px">${esc(r.c)}</b><div class="xs mt8"><i class="zn-dot zn-${r.st[3]}"></i>${r.st[0]}</div><div class="xs muted mt8">${r.np} PT visíveis${r.online ? ` (${r.online} online)` : ''} · ${r.nc} clientes · ${r.nb} pedidos</div>`; } });
+    void mv;
+  },
   discover(el) {
     const u = Auth.current(); const rows = S._rows || [];
     const items = rows.map((x) => { const pt = nearestPoint(x.p, S.d.loc) || x.p.geo?.base; if (!pt) return null; return { id: x.p.userId, lat: pt.lat, lon: pt.lon, dist: x.dist, label: x.pu.name, cls: { agora: 'st-now', ocupado: 'st-busy', indisponivel: 'st-off' }[x.st.k] || '', html: avatar(x.pu, 'av-sm') }; }).filter(Boolean);
@@ -4057,7 +4079,7 @@ function vHome() {
     <div class="steps3">${[['01', 'search', 'Descobre', 'Pesquisa profissionais por localização, especialidade, preço e disponibilidade.'], ['02', 'layers', 'Compara', 'Conhece a experiência, avaliações, serviços e métodos de trabalho de cada profissional.'], ['03', 'calendar', 'Contrata', 'Escolhe o profissional ideal, seleciona um horário e solicita o teu acompanhamento.']].map(([n, i, t, d], k) => `<div class="step-card reveal d${k + 1}"><span class="n">${n}</span><span class="ic-soft">${ic(i)}</span><h3>${n} — ${t}</h3><p>${d}</p></div>`).join('')}</div></div></section>
 
   <section class="lp-sec ice" id="perto"><div class="lp-in"><span class="lp-kick reveal">Perto de ti</span><h2 class="lp-h2 reveal d1">Os melhores profissionais estão <em>mais perto do que imaginas.</em></h2><p class="lp-lead reveal d2">Descobre profissionais disponíveis na tua zona e encontra alguém que compreende os teus objetivos.</p>
-    <div class="near-grid"><div class="near-map reveal"><div id="nearmap" data-map="near" style="position:absolute;inset:0"></div><span class="ex-tag">Exemplo · perfis de demonstração no Porto</span></div>
+    <div class="near-grid"><div class="near-map reveal"><div id="nearmap" data-map="near" style="position:absolute;inset:0"></div></div>
       <div class="reveal d1">${near.slice(0, 3).map((x) => rcard(x, null, { noCmp: true, noWhy: true, noScore: true })).join('')}<a href="#explorar" class="btn btn-lime btn-lg btn-block">${ic('mapPin2')} Explorar profissionais</a></div></div></div></section>
 
   <section class="lp-sec" id="especialidades"><div class="lp-in"><span class="lp-kick reveal">Especialidades</span><h2 class="lp-h2 reveal d1">Existe um profissional <em>para cada objetivo.</em></h2>
@@ -4089,9 +4111,11 @@ function footer() {
     <div><h4>Plataforma</h4><ul><li><a href="#inicio" data-a="lp-scroll" data-to="top">Início</a></li><li><a href="#explorar">Encontrar profissionais</a></li><li><button data-a="lp-scroll" data-to="como">Como funciona</button></li><li><button data-a="lp-scroll" data-to="pros">Para profissionais</button></li></ul></div>
     <div><h4>Empresa</h4><ul><li><button data-a="lp-scroll" data-to="sobre">Sobre nós</button></li><li><a href="#contacto">Contacto</a></li><li><a href="#carreiras">Trabalhar connosco</a></li><li><a href="#design-system">Design system</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="#politica-privacidade">Política de privacidade</a></li><li><a href="#termos">Termos e condições</a></li><li><a href="#cookies">Política de cookies</a></li></ul></div>
-    <div><h4>Redes sociais</h4><ul>${['Instagram', 'TikTok', 'LinkedIn'].map((n) => `<li><span class="soc">${n} <em>brevemente</em></span></li>`).join('')}</ul></div></div>
-    <div class="bottom"><span>© ${new Date().getFullYear()} CoachUp. Todos os direitos reservados.</span><span>Fotografias de perfis: demonstração.</span></div></footer>`;
+    ${SOCIAL.some((s) => s[1]) ? `<div><h4>Redes sociais</h4><ul>${SOCIAL.filter((s) => s[1]).map(([n, url]) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${n} ${ic('arrowR')}</a></li>`).join('')}</ul></div>` : ''}</div>
+    <div class="bottom"><span>© ${new Date().getFullYear()} CoachUp. Todos os direitos reservados.</span></div></footer>`;
 }
+// Redes sociais da CoachUp: preencher com o endereço completo de cada perfil (https://...). Só aparecem as que tiverem endereço.
+const SOCIAL = [['Instagram', ''], ['TikTok', ''], ['LinkedIn', '']];
 function simplePage(title, sub, body) { return { bare: true, html: `<div class="lp">${lpNav()}<section class="lp-sec"><div class="lp-in" style="max-width:820px">${pageHead(title, sub)}${body}</div></section>${footer()}</div>` }; }
 const vContact = () => simplePage('Fala <span class="it">connosco</span>', 'Dúvidas, parcerias ou imprensa.', `<div class="card"><div class="list-row"><span class="ic">${ic('mail')}</span><div class="grow"><div class="small b">Email</div><div class="xs muted">[email de contacto a definir antes do lançamento]</div></div></div><div class="list-row"><span class="ic">${ic('chat')}</span><div class="grow"><div class="small b">Utilizadores registados</div><div class="xs muted">Usa as mensagens dentro da plataforma para falar com profissionais.</div></div></div></div><p class="xs dim mt12">O formulário de contacto será ativado quando houver um servidor de email configurado.</p>`);
 const vCareers = () => simplePage('Trabalhar <span class="it">connosco</span>', 'Queremos construir a melhor plataforma de fitness em Portugal.', emptyState('briefcase', 'Sem vagas abertas de momento', 'Quando abrirmos novas posições, vão aparecer aqui.'));
@@ -4139,17 +4163,31 @@ function sponsorSlot(place, cls = '', n = 1) {
   const list = DB.sponsors.filter((s) => spActive(s, place)).sort((a, b) => (b.priority || 0) - (a.priority || 0) || (a.stats?.views || 0) - (b.stats?.views || 0)).slice(0, n);
   return list.length ? list.map((s) => sponsorCard(s, place, cls)).join('') : sponsorEmpty(cls);
 }
+const SPONSOR_GOALS = [
+  ['users', 'Para quem treina', 'Ofertas úteis de marcas de desporto, saúde e bem-estar, e uma plataforma gratuita para procurar profissionais.'],
+  ['megaphone', 'Para as marcas', 'Chegar a pessoas ativas e a profissionais de fitness, por zona e por tipo de página, com impressões e cliques medidos.'],
+  ['heart', 'Para a CoachUp', 'Financiar a plataforma sem cobrar aos clientes, mantendo as recomendações independentes de quem paga.'],
+];
+const SPONSOR_RULES = ['Todos os conteúdos pagos aparecem com a etiqueta “Patrocinado”.', 'Só aceitamos marcas ligadas a exercício, saúde, nutrição e bem-estar.', 'O patrocínio nunca altera a ordem da pesquisa nem as recomendações de profissionais.', 'Não partilhamos dados pessoais com patrocinadores: só números agregados (impressões e cliques).', 'Não aceitamos promessas de saúde enganosas nem produtos sem as autorizações legais.'];
+function sponsorIdea(admin = false) {
+  return `<div class="sp-idea ${admin ? '' : 'reveal d2'}"><h3 class="${admin ? 'small b' : ''}">${ic('target')} A ideia do patrocínio</h3>
+    <div class="sp-goals">${SPONSOR_GOALS.map(([i, t, d]) => `<div><span class="ic-circ">${ic(i)}</span><b>${t}</b><p class="small muted">${d}</p></div>`).join('')}</div>
+    <div class="sp-rules"><b class="small">${ic('shield')} Regras</b><ul>${SPONSOR_RULES.map((r) => `<li>${r}</li>`).join('')}</ul></div>
+    ${admin ? `<p class="xs muted mt8">Onde podem aparecer: ${SP_PLACES.map((p) => p[1]).join(' · ')}.</p>` : `<a class="btn btn-lime mt16" href="#contacto">${ic('handshake')} Quero ser patrocinador</a>`}</div>`;
+}
 function sponsorsSection() {
   if (!feature('sponsors')) return '';
   const list = DB.sponsors.filter((s) => spActive(s, 'inicio'));
   return `<section class="lp-sec" id="patrocinios"><div class="lp-in"><span class="lp-kick reveal">Patrocinadores</span><h2 class="lp-h2 reveal d1">Marcas que <em>treinam</em> connosco.</h2>
     <p class="lp-sub reveal d2">Parceiros que apoiam a CoachUp. Os conteúdos patrocinados estão sempre identificados.</p>
+    ${sponsorIdea()}
     <div class="sp-grid mt24">${list.map((s) => sponsorCard(s, 'inicio', 'reveal')).join('')}${sponsorEmpty('reveal')}</div></div></section>`;
 }
 function admSponsors(me) {
   const list = DB.sponsors.slice().sort((a, b) => (b.active - a.active) || (b.priority || 0) - (a.priority || 0));
   const tv = list.reduce((s, x) => s + (x.stats?.views || 0), 0), tc = list.reduce((s, x) => s + (x.stats?.clicks || 0), 0);
   return `<div class="row between wrap"><div><h1 class="page" style="font-size:24px">Patrocínios</h1><p class="small muted">Gestão dos espaços patrocinados. Todos aparecem com a etiqueta “Patrocinado”.</p></div><button class="btn btn-lime btn-sm" data-a="sp-edit">${ic('plus')} Novo patrocinador</button></div>
+    <details class="card mt16" style="padding:14px 16px"><summary class="small b" style="cursor:pointer">${ic('target')} A ideia e os objetivos do patrocínio</summary><div class="mt12">${sponsorIdea(true)}</div></details>
     <div class="kpis mt16">${[['megaphone', 'Ativos', list.filter((s) => spActive(s)).length], ['eye', 'Impressões', tv], ['arrowR', 'Cliques', tc], ['chart', 'Taxa de cliques', `${tv ? ((tc / tv) * 100).toFixed(1).replace('.', ',') : '0'}%`]].map(([i, l, n]) => `<div class="stat"><div class="lb"><span class="ic-circ">${ic(i)}</span>${l}</div><div class="v num">${n}</div></div>`).join('')}</div>
     <div class="card mt16" style="padding:4px 14px">${list.length ? list.map((s) => `<div class="list-row"><span class="ic">${ic('megaphone')}</span><div class="grow"><div class="small b">${esc(s.name)} ${s.demo ? '<span class="tag">Exemplo</span>' : ''} ${spActive(s) ? '<span class="tag ok">Ativo</span>' : '<span class="tag">Inativo</span>'}</div><div class="xs muted">${s.places.map((p) => SP_PLACES.find((x) => x[0] === p)?.[1]).join(' · ')} · ${s.start || 'sem início'} → ${s.end || 'sem fim'} · ${s.stats?.views || 0} impressões · ${s.stats?.clicks || 0} cliques</div></div>
       <button class="btn btn-ghost btn-xs" data-a="sp-edit" data-id="${s.id}">${ic('edit')} Editar</button><button class="btn btn-ghost btn-xs" data-a="sp-toggle" data-id="${s.id}">${s.active ? 'Pausar' : 'Ativar'}</button><button class="btn btn-danger btn-xs" data-a="sp-del" data-id="${s.id}">${ic('trash')}</button></div>`).join('') : `<p class="small muted" style="padding:14px 0">Ainda não há patrocinadores. Enquanto não houver, os espaços mostram “A tua marca aqui”.</p>`}</div>
