@@ -2571,7 +2571,7 @@ function stepSummary(role, k, d) {
   if (role === 'pro' && k === 'compatibilidade') return d.compatTruth ? `${L(d.clientGenders, CLIENT_GENDERS)} · ${(d.compatGoals || []).length} objetivos · ${L([d.assessment], ASSESS)}` : 'Por responder (obrigatório)';
   if (role === 'client' && k === 'saude') return d.healthAnswer ? `${d.age || '—'} anos · ${({ sim: 'com problemas indicados', nao: 'sem problemas indicados', nr: 'saúde não indicada' })[d.healthAnswer]} · medicação: ${({ sim: 'sim', nao: 'não', nr: 'não indicada' })[d.meds] || '—'}` : 'Por responder';
   if (role === 'client' && k === 'objetivos') return `${L([d.ptGender], PT_GENDER) || 'Preferência de PT por indicar'} · ${L(d.mainGoals, CLIENT_GOALS)}`;
-  if (role === 'pro') return ({ pessoal: `${d.publicName} · ${d.city || '—'}`, profissional: `${d.profession === 'outra' ? d.professionOther : d.profession || '—'} · ${d.yearsExp} anos`, especialidades: [...(d.specialties || []).map(specLabel), ...(d.customSpecs || [])].join(', '), servicos: d.priceMode === 'consulta' ? 'Preços mediante contacto' : `Sessão ${d.sessionPrice || '—'} €`, horarios: `${Object.values(d.periods || {}).filter((x) => x.length).length} dias · até ${d.maxPerDay} clientes/dia`, apresentacao: (d.bio || '').slice(0, 60), objetivos: L(d.platformGoals, PLATFORM_GOALS) })[k] || '';
+  if (role === 'pro') return ({ pessoal: `${d.publicName} · ${d.city || '—'}`, profissional: `${profText(d) || '—'} · ${d.yearsExp} anos`, especialidades: [...(d.specialties || []).map(specLabel), ...(d.customSpecs || [])].join(', '), servicos: d.priceMode === 'consulta' ? 'Preços mediante contacto' : `Sessão ${d.sessionPrice || '—'} €`, horarios: `${Object.values(d.periods || {}).filter((x) => x.length).length} dias · até ${d.maxPerDay} clientes/dia`, apresentacao: (d.bio || '').slice(0, 60), objetivos: L(d.platformGoals, PLATFORM_GOALS) })[k] || '';
   return ({ pessoal: `${d.name} · ${d.city || '—'}`, objetivos: L(d.mainGoals, CLIENT_GOALS), experiencia: ({ iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado' })[d.level] || '—', preferencias: `${({ presencial: 'Presencial', online: 'Online', ambos: 'Presencial e online' })[d.modality] || '—'}`, horarios: `${Object.values(d.schedule || {}).filter((x) => x.length).length} dias`, orcamento: BUDGET[d.sessionBudget] || '—', adicionais: d.discoverable ? 'Visível para PTs compatíveis' : 'Não visível para PTs' })[k] || '';
 }
 /* ---------- serviços ---------- */
@@ -2902,7 +2902,15 @@ function photoPick(u, kind) {
 }
 
 /* ---------- opções ---------- */
-const PROFESSIONS = [['Personal Trainer', 'Personal Trainer', 'dumbbell'], ['Treinador de força', 'Treinador(a) de força', 'zap'], ['Preparador físico', 'Preparador(a) físico(a)', 'runner'], ['Instrutor de Pilates', 'Instrutor(a) de Pilates', 'target'], ['Professor de Yoga', 'Professor(a) de Yoga', 'lotus'], ['Fisiologista do exercício', 'Fisiologista do exercício', 'heartPulse'], ['Nutricionista', 'Nutricionista', 'apple'], ['Fisioterapeuta', 'Fisioterapeuta', 'activity'], ['outra', 'Outra', 'plus']];
+const PROFESSIONS = [['Personal Trainer', 'Personal Trainer', 'dumbbell'], ['Treinador de força', 'Treinador(a) de força', 'zap'], ['Preparador físico', 'Preparador(a) físico(a)', 'runner'], ['Instrutor de Pilates', 'Instrutor(a) de Pilates', 'target'], ['Professor de Yoga', 'Professor(a) de Yoga', 'lotus'], ['Fisiologista do exercício', 'Fisiologista do exercício', 'heartPulse'], ['Nutricionista', 'Nutricionista', 'apple'], ['Fisioterapeuta', 'Fisioterapeuta', 'activity'],
+  ['Técnico de exercício físico', 'Técnico(a) de exercício físico', 'award'], ['Instrutor de musculação', 'Instrutor(a) de musculação', 'dumbbell'], ['Instrutor de aulas de grupo', 'Instrutor(a) de aulas de grupo', 'users'],
+  ['Treinador de treino funcional', 'Treinador(a) de funcional / CrossFit', 'flame'], ['Treinador de corrida', 'Treinador(a) de corrida', 'runner'], ['Treinador de natação', 'Treinador(a) de natação', 'activity'],
+  ['Instrutor de boxe e artes marciais', 'Instrutor(a) de boxe / artes marciais', 'trophy'], ['Instrutor de dança fitness', 'Instrutor(a) de dança fitness', 'sparkle'], ['Especialista em mobilidade', 'Especialista em mobilidade', 'stretch'],
+  ['Osteopata', 'Osteopata', 'heart'], ['Massagista desportivo', 'Massagista desportivo(a)', 'heartPulse'], ['Psicólogo do desporto', 'Psicólogo(a) do desporto', 'sparkle'], ['Coach de bem-estar', 'Coach de bem-estar', 'star'],
+  ['outra', 'Outra', 'plus']];
+/* Profissões escolhidas no onboarding (pode haver mais do que uma). Aceita também o formato antigo, de uma só profissão. */
+const profList = (d) => [...new Set((d.professions || (d.profession ? [d.profession] : [])).map((x) => (x === 'outra' ? (d.professionOther || '').trim() : x)).filter(Boolean))];
+const profText = (d) => profList(d).join(' · ');
 const CLIENT_TYPES = [['iniciantes', 'Iniciantes'], ['intermedio', 'Nível intermédio'], ['avancado', 'Avançados'], ['mulheres', 'Mulheres'], ['seniores', 'Seniores'], ['atletas', 'Atletas'], ['posparto', 'Pós-parto'], ['escritorio', 'Quem trabalha sentado'], ['reabilitacao', 'Regresso pós-lesão']];
 const RESULTS = [['peso', 'Perda de peso'], ['massa', 'Ganho de massa muscular'], ['forca', 'Mais força'], ['condicao', 'Melhor condição física'], ['mobilidade', 'Mais mobilidade'], ['desempenho', 'Desempenho desportivo'], ['habitos', 'Hábitos consistentes'], ['confianca', 'Confiança no ginásio'], ['dor', 'Menos dores no dia a dia']];
 const STYLES = [['tecnico', 'Técnico', 'target', 'Foco na execução, dados e progressão'], ['motivacional', 'Motivacional', 'flame', 'Energia, incentivo e acompanhamento próximo'], ['equilibrado', 'Equilibrado', 'layers', 'Um pouco de ambos']];
@@ -2921,7 +2929,7 @@ const PRO_STEPS = [
     v: (d) => ({ fullName: d.fullName?.trim().length >= 3 ? 0 : 'Indica o teu nome completo.', publicName: d.publicName?.trim().length >= 2 ? 0 : 'Indica o nome público.', age: +d.age >= param('minAge') && +d.age <= 90 ? 0 : `Idade entre ${param('minAge')} e 90.`, city: d.city ? 0 : 'Escolhe a cidade.', phone: /^\+?[\d\s]{9,18}$/.test(d.phone || '') && (d.phone.match(/\d/g) || []).length >= 9 ? 0 : 'Número inválido.' }) },
   { k: 'profissional', t: 'Informação profissional', i: 'briefcase', h: 'O teu percurso <i>profissional.</i>',
     r: (d, u) => { const p = proByUser(u.id); return `${why('Os clientes valorizam saber onde trabalhas e as tuas qualificações. Os certificados servem apenas para validação pela equipa da CoachUp.')}
-      ${q('Qual é a tua profissão?', obCards('profession', PROFESSIONS, false, 'cols-3'), 'profession')}${d.profession === 'outra' ? q('Qual?', obInput('professionOther', 'maxlength="50"'), 'professionOther') : ''}
+      ${q('Quais são as tuas profissões?', obCards('professions', PROFESSIONS, true, 'cols-3'), 'professions', 'Podes escolher mais do que uma. Aparecem todas no teu perfil.')}${(d.professions || []).includes('outra') ? q('Qual?', obInput('professionOther', 'maxlength="50"'), 'professionOther') : ''}
       <div class="grid2">${q('Há quantos anos trabalhas na área?', obStepper('yearsExp', 0, 60, 'anos'), 'yearsExp')}${q('Onde trabalhas atualmente?', obInput('workplace', 'maxlength="80"', 'Ex.: Iron Lab Porto'), 'workplace')}</div>
       ${q('Em que ginásios prestas serviços?', obTags('gyms', 'Nome do ginásio'), 'gyms', 'Aparecem no teu perfil e ajudam clientes que preferem um ginásio específico.')}
       ${q('Trabalhas por conta própria?', obChips('selfEmployed', [['sim', 'Sim'], ['nao', 'Não, por conta de outrem'], ['ambos', 'As duas']]), 'selfEmployed')}
@@ -2931,7 +2939,7 @@ const PRO_STEPS = [
       ${q('Quais são as tuas principais qualificações?', obArea('qualifications', 'Formação académica, cursos, experiência relevante…', 600), 'qualifications')}
       ${q('Certificados para validação', `<div class="docs">${p.documents.map((x) => `<div class="doc"><img src="${x.src}" alt=""><div class="grow"><div class="small b ell">${esc(x.name)}</div><div class="xs muted">${({ pendente: 'A aguardar validação', aprovado: 'Aprovado', rejeitado: 'Rejeitado' })[x.status]}</div></div><button type="button" class="icon-btn" style="width:34px;height:34px" data-a="doc-rm" data-id="${x.id}" aria-label="Remover">${ic('trash')}</button></div>`).join('')}</div>
         <label class="upload mt8">${ic('upload')}<b>Carregar fotografia ou digitalização</b><div class="xs">JPG ou PNG. Só a equipa de validação vê estes ficheiros.</div><input type="file" accept="image/*" data-up="cert"></label><p class="xs dim mt8">${ic('clock')} Envio de PDF: brevemente (requer armazenamento de ficheiros no servidor).</p>`, '', 'Opcional, mas necessário para obteres o selo de perfil verificado.')}`; },
-    v: (d) => ({ profession: d.profession ? 0 : 'Escolhe a tua profissão.', professionOther: d.profession !== 'outra' || d.professionOther?.trim() ? 0 : 'Indica a profissão.', yearsExp: d.yearsExp !== '' && +d.yearsExp >= 0 && +d.yearsExp <= 60 ? 0 : 'Entre 0 e 60.', selfEmployed: d.selfEmployed ? 0 : 'Escolhe uma opção.', modality: d.modality ? 0 : 'Escolhe uma opção.', hasCert: d.hasCert ? 0 : 'Escolhe uma opção.', certifications: d.hasCert !== 'sim' || (d.certifications || []).length ? 0 : 'Adiciona pelo menos uma certificação.' }) },
+    v: (d) => ({ professions: (d.professions || []).length ? 0 : 'Escolhe pelo menos uma profissão.', professionOther: !(d.professions || []).includes('outra') || d.professionOther?.trim() ? 0 : 'Indica a profissão.', yearsExp: d.yearsExp !== '' && +d.yearsExp >= 0 && +d.yearsExp <= 60 ? 0 : 'Entre 0 e 60.', selfEmployed: d.selfEmployed ? 0 : 'Escolhe uma opção.', modality: d.modality ? 0 : 'Escolhe uma opção.', hasCert: d.hasCert ? 0 : 'Escolhe uma opção.', certifications: d.hasCert !== 'sim' || (d.certifications || []).length ? 0 : 'Adiciona pelo menos uma certificação.' }) },
   { k: 'especialidades', t: 'Especialidades', i: 'target', h: 'Em que és <i>especialista?</i>',
     r: (d) => `${why('As especialidades ligam-te aos clientes com objetivos correspondentes — por exemplo, “Ganhar massa muscular” liga a Hipertrofia e Musculação.')}
       <div class="row between" style="margin-bottom:10px"><span class="small muted">Seleciona todas as que se aplicam</span><span class="tag lime">${(d.specialties || []).length + (d.customSpecs || []).length} selecionadas</span></div>
@@ -3075,8 +3083,8 @@ function genServices(d) {
 }
 function profileToData(u) {
   if (u.role === 'pro') {
-    const p = proByUser(u.id); const sess = servicesOf(u.id).find((x) => x.type === 'sessao'); const known = PROFESSIONS.some((x) => x[0] === p.profession);
-    return { fullName: u.fullName || u.name, publicName: u.name, age: u.age || '', city: p.city || u.city, zone: p.zone, phone: u.phone || '', profession: !p.profession ? '' : known ? p.profession : 'outra', professionOther: known ? '' : p.profession,
+    const p = proByUser(u.id); const sess = servicesOf(u.id).find((x) => x.type === 'sessao'); const saved = p.professions || (p.profession ? p.profession.split(' · ') : []); const known = (x) => PROFESSIONS.some((o) => o[0] === x); const other = saved.find((x) => !known(x)) || '';
+    return { fullName: u.fullName || u.name, publicName: u.name, age: u.age || '', city: p.city || u.city, zone: p.zone, phone: u.phone || '', professions: saved.map((x) => (known(x) ? x : 'outra')).filter((x, i, a) => a.indexOf(x) === i), professionOther: other,
       yearsExp: p.yearsExp, workplace: p.workplace, gyms: [...p.gyms], selfEmployed: p.selfEmployed, modality: p.modalities.length === 2 ? 'ambos' : p.modalities[0], hasCert: p.certifications.length ? 'sim' : (p.profession ? 'nao' : ''),
       certifications: [...p.certifications], qualifications: p.qualifications, specialties: [...p.specialties], customSpecs: [...p.customSpecialties],
       offerIndividual: p.offers.individual ?? true, offerGroup: p.offers.group ?? false, offerOnline: p.offers.online ?? p.modalities.includes('online'), offerMonthly: p.offers.monthly ?? false, offerPacks: p.offers.packs ?? false,
@@ -3108,9 +3116,9 @@ function obApply(u) {
   if (u.role === 'pro') {
     const p = proByUser(u.id);
     Object.assign(u, { fullName: d.fullName.trim(), name: d.publicName.trim(), age: +d.age, phone: d.phone.trim(), city: d.city });
-    const profession = d.profession === 'outra' ? d.professionOther.trim() : d.profession;
+    const professions = profList(d); const profession = professions.join(' · ');
     const gyms = (d.gyms || []).filter(Boolean);
-    Object.assign(p, { city: d.city, zone: (d.zone || '').trim(), profession, yearsExp: +d.yearsExp, workplace: (d.workplace || '').trim(), gyms, gym: gyms[0] || (d.workplace || '').trim(), selfEmployed: d.selfEmployed,
+    Object.assign(p, { city: d.city, zone: (d.zone || '').trim(), profession, professions, yearsExp: +d.yearsExp, workplace: (d.workplace || '').trim(), gyms, gym: gyms[0] || (d.workplace || '').trim(), selfEmployed: d.selfEmployed,
       modalities: d.modality === 'ambos' ? ['presencial', 'online'] : [d.modality], certifications: d.hasCert === 'sim' ? d.certifications : [], qualifications: (d.qualifications || '').trim(),
       specialties: d.specialties || [], customSpecialties: d.customSpecs || [], priceMode: d.priceMode,
       offers: { individual: !!d.offerIndividual, group: !!d.offerGroup, online: !!d.offerOnline, monthly: !!d.offerMonthly, packs: !!d.offerPacks, sessionPrice: +String(d.sessionPrice).replace(',', '.'), sessionDuration: +d.sessionDuration },
@@ -3154,7 +3162,7 @@ function summaryHtml(u) {
   if (u.role === 'pro') {
     const per = d.periods || {};
     return [sec('pessoal', [['Nome', esc(d.fullName)], ['Nome público', esc(d.publicName)], ['Idade', d.age], ['Localização', esc([d.city, d.zone].filter(Boolean).join(' · '))], ['Telefone (privado)', esc(d.phone)]]),
-      sec('profissional', [['Profissão', esc(d.profession === 'outra' ? d.professionOther : d.profession)], ['Experiência', `${d.yearsExp} anos`], ['Trabalha em', esc(d.workplace)], ['Ginásios', esc((d.gyms || []).join(', '))], ['Modalidade', ({ presencial: 'Presencial', online: 'Online', ambos: 'Presencial e online' })[d.modality]], ['Certificações', esc((d.certifications || []).join(', ')) || 'Nenhuma']]),
+      sec('profissional', [[profList(d).length > 1 ? 'Profissões' : 'Profissão', esc(profText(d))], ['Experiência', `${d.yearsExp} anos`], ['Trabalha em', esc(d.workplace)], ['Ginásios', esc((d.gyms || []).join(', '))], ['Modalidade', ({ presencial: 'Presencial', online: 'Online', ambos: 'Presencial e online' })[d.modality]], ['Certificações', esc((d.certifications || []).join(', ')) || 'Nenhuma']]),
       sec('especialidades', [['Especialidades', esc([...(d.specialties || []).map(specLabel), ...(d.customSpecs || [])].join(', '))]]),
       sec('compatibilidade', [['Acompanha', L(d.clientGenders, CLIENT_GENDERS)], ['Idades', L(d.ageBands, AGE_BANDS)], ['Objetivos', L(d.compatGoals, CLIENT_GOALS)], ['Saúde', L(d.compatConditions, [...CONDITIONS, ['nenhum', 'Nenhum em particular']])], ['Avaliação', L([d.assessment], ASSESS)], ['Medicação', L([d.medsPolicy], MEDS_POLICY)], ['N.º profissional', esc(d.license || '—')]]),
       sec('servicos', [['Preços', d.priceMode === 'consulta' ? 'Mediante contacto' : 'Públicos'], ['Sessão', `${d.sessionPrice} € · ${d.sessionDuration} min`], ['Serviços', esc((d.services || []).map((s) => s.title).join(', ')) || (S.ob.editing ? 'Geridos em Serviços e preços' : '—')]]),
@@ -3220,7 +3228,10 @@ const MEDS_POLICY = [['declaracao', 'Peço declaração médica quando necessár
 const CLIENT_GENDERS = [['mulheres', 'Mulheres'], ['homens', 'Homens']];
 const LICENSE = (prof) => /nutri/i.test(prof || '') ? ['N.º de cédula profissional da Ordem dos Nutricionistas', true]
   : /fisio/i.test(prof || '') ? ['N.º de cédula profissional da Ordem dos Fisioterapeutas', true]
-  : /personal|treinador|preparador|fisiolog/i.test(prof || '') ? ['N.º do Título Profissional de Técnico de Exercício Físico (IPDJ)', true] : ['N.º de título ou certificação profissional (se aplicável)', false];
+  : /psicólog/i.test(prof || '') ? ['N.º de cédula profissional da Ordem dos Psicólogos', true]
+  : /osteopat/i.test(prof || '') ? ['N.º de cédula profissional de osteopata (ACSS)', true]
+  : /personal|preparador|fisiolog|técnico de exercício|musculação|aulas de grupo|funcional/i.test(prof || '') ? ['N.º do Título Profissional de Técnico de Exercício Físico (IPDJ)', true]
+  : /treinador/i.test(prof || '') ? ['N.º do Título Profissional de Treinador de Desporto (IPDJ)', true] : ['N.º de título ou certificação profissional (se aplicável)', false];
 const condLabel = (k) => CONDITIONS.find((c) => c[0] === k)?.[1] || k;
 const ageBand = (a) => (!a ? null : a <= 30 ? '18-30' : a <= 50 ? '31-50' : a <= 65 ? '51-65' : '65+');
 const proG = (pu) => (pu?.gender === 'mulher' ? 'mulher' : pu?.gender === 'homem' ? 'homem' : null);
@@ -3250,7 +3261,7 @@ const aiQBlock = () => {
 };
 async function aiQs() {
   if (!AI || !S.ob) return; obCollect(); const d = S.ob.data; const pro = S.ob.role === 'pro';
-  const ctx = pro ? { papel: 'personal trainer', profissao: d.profession, especialidades: d.specialties || [], clientes: d.clientGenders || [], faixas_etarias: d.ageBands || [], objetivos: d.compatGoals || [], experiencia_saude: d.compatConditions || [], avaliacao_inicial: d.assessment, medicacao: d.medsPolicy }
+  const ctx = pro ? { papel: 'personal trainer', profissao: profText(d), especialidades: d.specialties || [], clientes: d.clientGenders || [], faixas_etarias: d.ageBands || [], objetivos: d.compatGoals || [], experiencia_saude: d.compatConditions || [], avaliacao_inicial: d.assessment, medicacao: d.medsPolicy }
     : { papel: 'cliente', idade: d.age, preferencia_pt: d.ptGender, objetivos: d.mainGoals || [], nivel: d.level, problemas_saude: d.healthAnswer || 'nr', medicacao: d.meds || 'nr', ...(d.healthConsent ? { condicoes: d.conditions || [] } : {}) };
   S.aiq = { loading: true }; render(true);
   const prompt = `És um assistente da CoachUp, plataforma portuguesa que liga clientes a personal trainers. Cria 3 perguntas curtas e abertas, em português de Portugal, para ${pro ? 'este personal trainer responder' : 'este cliente responder'}, que ajudem a cruzar melhor clientes e profissionais (estilo de trabalho, expectativas, limites, rotina). Regras: não peças nomes, contactos, diagnósticos nem dados de saúde detalhados; não repitas perguntas já respondidas pelos dados abaixo; cada pergunta com no máximo 140 caracteres.\nDADOS: ${JSON.stringify(ctx)}\nResponde APENAS com JSON válido: {"perguntas":["...","...","..."]}`;
@@ -3300,7 +3311,7 @@ const CLIENT_HEALTH_STEP = { k: 'saude', t: 'Saúde e medidas', i: 'heartPulse',
 function healthNeedsConsent(d) { return ['sim', 'nao'].includes(d.healthAnswer) || ['sim', 'nao'].includes(d.meds) || ['height', 'weight', 'waist'].some((f) => String(d[f] ?? '').trim()); }
 
 const PRO_COMPAT_STEP = { k: 'compatibilidade', t: 'Compatibilidade com clientes', i: 'handshake', h: 'Com quem estás <i>preparado</i> para trabalhar?',
-  r: (d) => { const [lic, req] = LICENSE(d.profession === 'outra' ? d.professionOther : d.profession);
+  r: (d) => { const [lic, req] = LICENSE(profText(d));
     return `${why('Estas respostas são obrigatórias. São as mesmas perguntas que fazemos aos clientes — preferência de PT, objetivos, saúde, medidas e medicação — e aparecem no teu perfil para que saibam que estás preparado para os acompanhar.')}
     ${q('Como te identificas?', obCards('proGender', [['mulher', 'Mulher', 'female'], ['homem', 'Homem', 'male'], ['nr', 'Prefiro não indicar', 'lock']], false, 'cols-3'), 'proGender', 'Os clientes podem preferir PT mulher ou homem. Se não indicares, só apareces a quem escolheu “Indiferente”.')}
     ${q('Que clientes acompanhas?', obChips('clientGenders', CLIENT_GENDERS, true), 'clientGenders')}
@@ -3311,7 +3322,7 @@ const PRO_COMPAT_STEP = { k: 'compatibilidade', t: 'Compatibilidade com clientes
     ${q('Como trabalhas com clientes que tomam medicação?', obCards('medsPolicy', MEDS_POLICY, false, 'cols-3'), 'medsPolicy')}
     ${q(lic, obInput('license', 'maxlength="30"', req ? 'Ex.: 12345' : 'Opcional'), 'license', `${req ? 'Obrigatório para esta profissão. ' : ''}Aparece no perfil como “declarado” até a equipa da CoachUp validar o documento.`)}
     ${aiQBlock()}<label class="check mt8"><input type="checkbox" data-ob="compatTruth" ${d.compatTruth ? 'checked' : ''}> <span>Declaro que estas informações são verdadeiras e que tenho formação para acompanhar os clientes que indiquei.</span></label>${fe('compatTruth')}<p class="xs dim mt8">${legalLinks()}</p>`; },
-  v: (d) => { const req = LICENSE(d.profession === 'outra' ? d.professionOther : d.profession)[1];
+  v: (d) => { const req = LICENSE(profText(d))[1];
     return { proGender: d.proGender ? 0 : 'Escolhe uma opção.', clientGenders: (d.clientGenders || []).length ? 0 : 'Escolhe pelo menos uma opção.', ageBands: (d.ageBands || []).length ? 0 : 'Escolhe pelo menos uma faixa.',
       compatGoals: (d.compatGoals || []).length ? 0 : 'Escolhe pelo menos um objetivo.', compatConditions: (d.compatConditions || []).length ? 0 : 'Escolhe as opções que se aplicam (ou “Nenhum em particular”).',
       assessment: d.assessment ? 0 : 'Escolhe uma opção.', medsPolicy: d.medsPolicy ? 0 : 'Escolhe uma opção.', license: !req || (d.license || '').trim().length >= 3 ? 0 : 'Indica o número.', compatTruth: d.compatTruth ? 0 : 'Confirma a declaração.' }; } };
