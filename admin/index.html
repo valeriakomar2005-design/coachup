@@ -1115,6 +1115,9 @@ button.tr:hover{background:var(--ice)}
 .tr.tr5{grid-template-columns:minmax(0,1.4fr) 1fr .8fr .8fr 1.1fr}
 @media(max-width:700px){.tr.tr4,.tr.tr5{grid-template-columns:1fr 1fr;row-gap:6px}.tr.tr4>span,.tr.tr5>span{display:block!important}.tr.tr4.th,.tr.tr5.th{display:none}}
 .admin-site .demo-box,.admin-site .adm-entry,.admin-site [href="#registo"]{display:none!important}
+.legal-sheet .legal{box-shadow:none;border:0;padding:0}
+.legal-sheet h1{font-size:24px}
+#sheet-root .sheet-h .chips{flex-wrap:wrap}
 /* ===== Refinamentos de design ===== */
 :root{--sky-text:#1170B5;--dim:#6C7F96;--shadow-sm:0 1px 2px rgba(16,45,80,.06),0 4px 14px -6px rgba(16,45,80,.10)}
 body{font-size:15.5px;line-height:1.55;text-rendering:optimizeLegibility}
@@ -2923,6 +2926,7 @@ function vLogin(u) {
         <button class="btn btn-lime btn-block btn-arrow" type="submit"><span class="circ">${ic('arrowR')}</span><span class="lbl">Entrar</span></button>
       </form>
       <p class="xs dim mt16">${ic('shield')} A palavra-passe é guardada apenas como hash. Após 5 tentativas falhadas, a entrada é bloqueada durante 60 segundos.</p>
+      <p class="xs dim mt8">${legalLinks()}</p>
       
       <details class="demo-box" open><summary><b style="color:var(--text)">Contas de demonstração</b> <span class="xs">(palavra-passe <code>${DEMO.pw}</code>)</span></summary>
         <div class="row wrap mt8"><button class="btn btn-ghost btn-xs" data-a="demo" data-who="client">${ic('user')} Cliente (Sara)</button><button class="btn btn-ghost btn-xs" data-a="demo" data-who="pro">${ic('dumbbell')} PT (Ana)</button></div>
@@ -3170,7 +3174,7 @@ const CLIENT_STEPS = [
       ${q('Que tipo de acompanhamento preferes?', obChips('communication', [['frequente', 'Mensagens frequentes'], ['semanal', 'Check-in semanal'], ['sessoes', 'Só nas sessões'], ['video', 'Videochamada']], true), 'communication')}
       <div class="health"><div class="row"><span class="ic-soft">${ic('lock')}</span><div><b>Limitações para a prática de exercício</b><div class="xs muted">Opcional e privado. Não precisas de indicar diagnósticos médicos.</div></div></div>
         <textarea class="textarea mt12" data-ob="limitations" maxlength="300" placeholder="Ex.: desconforto no joelho direito em agachamentos profundos">${esc(obVal('limitations'))}</textarea>${fe('limitations')}
-        <label class="check mt12"><input type="checkbox" data-ob="healthConsent" ${d.healthConsent ? 'checked' : ''}> <span>Dou o meu consentimento explícito para a CoachUp tratar esta informação, que pode ser considerada um dado de saúde (art.º 9.º do RGPD). Posso apagá-la a qualquer momento.</span></label>${fe('healthConsent')}
+        <label class="check mt12"><input type="checkbox" data-ob="healthConsent" ${d.healthConsent ? 'checked' : ''}> <span>Dou o meu consentimento explícito para a CoachUp tratar esta informação, que pode ser considerada um dado de saúde (art.º 9.º do RGPD). Posso apagá-la a qualquer momento.</span></label>${fe('healthConsent')}<p class="xs dim mt8">${legalLinks()}</p>
         <label class="check"><input type="checkbox" data-ob="shareHealth" ${d.shareHealth ? 'checked' : ''}> <span>Partilhar apenas com profissionais que aceitem um pedido meu.</span></label></div>
       <div class="card card-sm mt16">${obSwitch('discoverable', 'Deixar que profissionais compatíveis me encontrem', 'Mostramos apenas o primeiro nome, a cidade, os objetivos e a compatibilidade. Podes desligar a qualquer momento.')}</div>`,
     v: (d) => ({ style: d.style ? 0 : 'Escolhe uma opção.' }) },
@@ -3405,7 +3409,7 @@ const CLIENT_HEALTH_STEP = { k: 'saude', t: 'Saúde e medidas', i: 'heartPulse',
     ${q('Tomas alguma medicação?', obCards('meds', [['nao', 'Não', 'check'], ['sim', 'Sim', 'pill'], ['nr', 'Prefiro não responder', 'lock']], false, 'cols-3'), 'meds')}
     ${d.meds === 'sim' ? q('Qual ou para quê? (opcional)', obInput('medsText', 'maxlength="120"', 'Ex.: medicação para a tensão'), 'medsText', 'Alguns medicamentos alteram a resposta ao esforço (por exemplo, a frequência cardíaca).') : ''}
     ${aiQBlock()}${baseSummary(d)}
-    ${d.healthAnswer !== 'nr' || d.meds !== 'nr' ? `<div class="health mt16"><div class="xs muted" style="margin-bottom:8px">Necessário se responderes a alguma pergunta desta secção.</div><label class="check"><input type="checkbox" data-ob="healthConsent" ${d.healthConsent ? 'checked' : ''}> <span>Dou o meu consentimento explícito para a CoachUp tratar estes dados de saúde (art.º 9.º do RGPD) para me recomendar profissionais adequados. Posso apagá-los a qualquer momento.</span></label>${fe('healthConsent')}
+    ${d.healthAnswer !== 'nr' || d.meds !== 'nr' ? `<div class="health mt16"><div class="xs muted" style="margin-bottom:8px">Necessário se responderes a alguma pergunta desta secção.</div><label class="check"><input type="checkbox" data-ob="healthConsent" ${d.healthConsent ? 'checked' : ''}> <span>Dou o meu consentimento explícito para a CoachUp tratar estes dados de saúde (art.º 9.º do RGPD) para me recomendar profissionais adequados. Posso apagá-los a qualquer momento.</span></label>${fe('healthConsent')}<p class="xs dim mt8">${legalLinks()}</p>
       <label class="check"><input type="checkbox" data-ob="shareHealth" ${d.shareHealth ? 'checked' : ''}> <span>Partilhar com o profissional apenas depois de ele aceitar um pedido meu.</span></label></div>` : ''}`,
   v: (d) => {
     const n = (f) => (d[f] === '' || d[f] == null ? null : +String(d[f]).replace(',', '.')); const e = {};
@@ -3430,7 +3434,7 @@ const PRO_COMPAT_STEP = { k: 'compatibilidade', t: 'Compatibilidade com clientes
     ${q('Fazes avaliação física inicial (peso, altura, perímetro da cintura)?', obCards('assessment', ASSESS, false, 'cols-3'), 'assessment')}
     ${q('Como trabalhas com clientes que tomam medicação?', obCards('medsPolicy', MEDS_POLICY, false, 'cols-3'), 'medsPolicy')}
     ${q(lic, obInput('license', 'maxlength="30"', req ? 'Ex.: 12345' : 'Opcional'), 'license', `${req ? 'Obrigatório para esta profissão. ' : ''}Aparece no perfil como “declarado” até a equipa da CoachUp validar o documento.`)}
-    ${aiQBlock()}<label class="check mt8"><input type="checkbox" data-ob="compatTruth" ${d.compatTruth ? 'checked' : ''}> <span>Declaro que estas informações são verdadeiras e que tenho formação para acompanhar os clientes que indiquei.</span></label>${fe('compatTruth')}`; },
+    ${aiQBlock()}<label class="check mt8"><input type="checkbox" data-ob="compatTruth" ${d.compatTruth ? 'checked' : ''}> <span>Declaro que estas informações são verdadeiras e que tenho formação para acompanhar os clientes que indiquei.</span></label>${fe('compatTruth')}<p class="xs dim mt8">${legalLinks()}</p>`; },
   v: (d) => { const req = LICENSE(d.profession === 'outra' ? d.professionOther : d.profession)[1];
     return { proGender: d.proGender ? 0 : 'Escolhe uma opção.', clientGenders: (d.clientGenders || []).length ? 0 : 'Escolhe pelo menos uma opção.', ageBands: (d.ageBands || []).length ? 0 : 'Escolhe pelo menos uma faixa.',
       compatGoals: (d.compatGoals || []).length ? 0 : 'Escolhe pelo menos um objetivo.', compatConditions: (d.compatConditions || []).length ? 0 : 'Escolhe as opções que se aplicam (ou “Nenhum em particular”).',
@@ -4473,13 +4477,21 @@ function updateSlides() {
 }
 
 /* ---------- folhas (modais) ---------- */
-const SHEETS = { sponsor: sheetSponsor, geoask: sheetGeoAsk, dfilters: sheetFiltersD, more: sheetMoreCats, compare: sheetCompare, now: sheetNow, counter: sheetCounter, inbox: sheetInbox, admUser: sheetAdmUser, admPro: sheetAdmPro, report: sheetReport, booking: sheetBooking, filters: sheetFilters, review: sheetReview, service: sheetService, confirm: sheetConfirm, testi: sheetTestimonial, reply: sheetReply, share: sheetShare, post: sheetPost };
+const SHEETS = { legal: sheetLegal, sponsor: sheetSponsor, geoask: sheetGeoAsk, dfilters: sheetFiltersD, more: sheetMoreCats, compare: sheetCompare, now: sheetNow, counter: sheetCounter, inbox: sheetInbox, admUser: sheetAdmUser, admPro: sheetAdmPro, report: sheetReport, booking: sheetBooking, filters: sheetFilters, review: sheetReview, service: sheetService, confirm: sheetConfirm, testi: sheetTestimonial, reply: sheetReply, share: sheetShare, post: sheetPost };
+const LEGAL_DOCS = [['termos', 'Termos de utilização', () => vTerms()], ['politica-privacidade', 'Privacidade', () => vPolicy()], ['cookies', 'Cookies', () => vCookies()]];
+const legalLinks = () => `<a href="#termos">Termos de utilização</a> · <a href="#politica-privacidade">Política de privacidade</a>`;
+function sheetLegal() {
+  const doc = LEGAL_DOCS.find((d) => d[0] === S.sheet.doc) || LEGAL_DOCS[0];
+  return `<div class="sheet-h"><div class="chips">${LEGAL_DOCS.map(([k, l]) => `<button type="button" class="chip ${k === doc[0] ? 'on' : ''}" data-a="legal-doc" data-doc="${k}">${l}</button>`).join('')}</div><button type="button" class="icon-btn" data-a="close-sheet" aria-label="Fechar">${ic('x')}</button></div>
+    <div class="legal-sheet">${doc[2]().html}</div>
+    <button type="button" class="btn btn-lime btn-block mt16" data-a="close-sheet">Fechar e continuar</button>`;
+}
 function openSheet(obj) { S.sheet = obj; renderSheet(); }
 function renderSheet() {
   const root = $('#sheet-root');
   if (!S.sheet) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
   const scroll = $('.sheet', root)?.scrollTop || 0; const fresh = !root.firstChild;
-  root.innerHTML = `<div class="overlay" data-a="overlay"><div class="sheet ${S.sheet.type === 'compare' ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="grab"></div>${SHEETS[S.sheet.type](Auth.current())}</div></div>`;
+  root.innerHTML = `<div class="overlay" data-a="overlay"><div class="sheet ${['compare', 'legal'].includes(S.sheet.type) ? 'wide' : ''}" role="dialog" aria-modal="true"><div class="grab"></div>${SHEETS[S.sheet.type](Auth.current())}</div></div>`;
   if (!fresh) { $('.overlay', root).style.animation = 'none'; $('.sheet', root).style.animation = 'none'; $('.sheet', root).scrollTop = scroll; }
   document.body.style.overflow = 'hidden';
 }
@@ -5100,6 +5112,7 @@ Object.assign(A, {
   'pt-pref': (el) => { const u = requireUser(); if (!u) return; u.prefs ||= {}; u.prefs.ptGender = 'indiferente'; u.womenOnly = false; S.d.F.gender = 'qualquer'; Repo.save(); toast('Preferência de PT alterada para “Indiferente”.'); render(true); },
   'ai-run': (el) => aiRun(el.dataset.id),
   'ai-qs': () => aiQs(),
+  'legal-doc': (el) => { S.sheet.doc = el.dataset.doc; renderSheet(); const s = $('#sheet-root .sheet'); if (s) s.scrollTop = 0; },
   'lp-online': (el, ev) => { ev.preventDefault(); S.d.F.modality = 'online'; go('explorar'); },
   'geo-yes': () => { geoAskSet('sim'); try { sessionStorage.setItem(GEO_KEY, '1'); } catch {} closeSheet(); toast('A obter localização…'); locateNow(false); },
   'geo-later': () => { geoAskSet('depois'); try { sessionStorage.setItem(GEO_KEY, '1'); } catch {} closeSheet(); },
@@ -5136,6 +5149,12 @@ async function boot() {
   app().innerHTML = `<div style="min-height:100vh;display:grid;place-items:center">${logo()}</div>`;
   if (!Repo.load() || !DB.users || (DB.version || 1) > SCHEMA) await seed();
   TABLES.forEach((t) => (DB[t] ||= [])); migrate(); await ensureTestAccounts();
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest('a[href="#termos"], a[href="#politica-privacidade"], a[href="#cookies"]');
+    if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+    ev.preventDefault(); ev.stopPropagation();
+    openSheet({ type: 'legal', doc: a.getAttribute('href').slice(1) });
+  }, true);
   document.addEventListener('click', (ev) => {
     const el = ev.target.closest('[data-a]'); if (!el || !el.dataset.a) return; const fn = A[el.dataset.a]; if (!fn) return;
     if (el.tagName === 'A' || el.closest('a')) { if (el.dataset.a !== 'nav') ev.preventDefault(); }
