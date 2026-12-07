@@ -1129,6 +1129,9 @@ button.tr:hover{background:var(--ice)}
 .sp-goals>div{display:grid;gap:6px;align-content:start}
 .sp-rules{margin-top:16px}.sp-rules ul{margin-top:6px;padding-left:18px;display:grid;gap:4px;font-size:13.5px;color:var(--text2)}
 @media(max-width:760px){.sp-goals{grid-template-columns:1fr}}
+.mk.zn .mk-pin{background:#fff}.mk.zn .mk-pin b{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;background:var(--zc);color:#fff}
+.gm-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--sky-text);text-decoration:none;white-space:nowrap}
+.gm-link:hover{text-decoration:underline}.gm-link svg{width:15px;height:15px}
 /* ===== Refinamentos de design ===== */
 :root{--sky-text:#1170B5;--dim:#6C7F96;--shadow-sm:0 1px 2px rgba(16,45,80,.06),0 4px 14px -6px rgba(16,45,80,.10)}
 body{font-size:15.5px;line-height:1.55;text-rendering:optimizeLegibility}
@@ -1510,7 +1513,7 @@ const svcLabel = (k) => ST().serviceTypes.find((s) => s.k === k)?.l || k;
 const postTypeOn = (k) => ST().postTypes[k] !== false && (k !== 'promocao' || feature('promotions'));
 
 /* ---------- regiões (correspondência por localidade, sem GPS) ---------- */
-const REGIONS = { Porto: 'Norte', Maia: 'Norte', Matosinhos: 'Norte', 'Vila Nova de Gaia': 'Norte', Braga: 'Norte', Viseu: 'Centro', Aveiro: 'Centro', Coimbra: 'Centro', Lisboa: 'Lisboa', 'Setúbal': 'Lisboa', Faro: 'Algarve', Funchal: 'Madeira', 'Ponta Delgada': 'Açores', Gondomar: 'Norte', Valongo: 'Norte', 'Póvoa de Varzim': 'Norte', Penafiel: 'Norte', 'Guimarães': 'Norte', 'Viana do Castelo': 'Norte', Leiria: 'Centro', Oeiras: 'Lisboa', Cascais: 'Lisboa', Sintra: 'Lisboa', Almada: 'Lisboa', 'Évora': 'Alentejo', Albufeira: 'Algarve', 'Portimão': 'Algarve', Lagos: 'Algarve' };
+const REGIONS = { Porto: 'Norte', Maia: 'Norte', Matosinhos: 'Norte', 'Vila Nova de Gaia': 'Norte', Braga: 'Norte', Viseu: 'Centro', Aveiro: 'Centro', Coimbra: 'Centro', Lisboa: 'Lisboa', 'Setúbal': 'Lisboa', Faro: 'Algarve', Funchal: 'Madeira', 'Ponta Delgada': 'Açores', Gondomar: 'Norte', Valongo: 'Norte', 'Póvoa de Varzim': 'Norte', 'Vila do Conde': 'Norte', Penafiel: 'Norte', 'Guimarães': 'Norte', 'Viana do Castelo': 'Norte', Leiria: 'Centro', Oeiras: 'Lisboa', Cascais: 'Lisboa', Sintra: 'Lisboa', Almada: 'Lisboa', 'Évora': 'Alentejo', Albufeira: 'Algarve', 'Portimão': 'Algarve', Lagos: 'Algarve' };
 const regionOf = (c) => REGIONS[c] || null;
 
 /* ---------- equipa (staff) e permissões ---------- */
@@ -1732,7 +1735,7 @@ const PLACES = [
   ['Campanhã', 'zona', 41.1486, -8.5853, 'Porto'], ['Baixa do Porto', 'zona', 41.1466, -8.6106, 'Porto'], ['Ramalde', 'zona', 41.1716, -8.6436, 'Porto'], ['Aldoar', 'zona', 41.1685, -8.6681, 'Porto'],
   ['Matosinhos', 'cidade', 41.1844, -8.6963, 'Matosinhos'], ['Leça da Palmeira', 'zona', 41.1916, -8.7037, 'Matosinhos'], ['Senhora da Hora', 'zona', 41.1872, -8.6528, 'Matosinhos'],
   ['Maia', 'cidade', 41.2357, -8.6199, 'Maia'], ['Vila Nova de Gaia', 'cidade', 41.1239, -8.6118, 'Vila Nova de Gaia'], ['Gondomar', 'cidade', 41.1440, -8.5322, 'Gondomar'], ['Valongo', 'cidade', 41.1886, -8.4985, 'Valongo'],
-  ['Póvoa de Varzim', 'cidade', 41.3833, -8.7600, 'Póvoa de Varzim'], ['Penafiel', 'cidade', 41.2083, -8.2833, 'Penafiel'], ['Braga', 'cidade', 41.5454, -8.4265, 'Braga'], ['Guimarães', 'cidade', 41.4425, -8.2918, 'Guimarães'], ['Viana do Castelo', 'cidade', 41.6918, -8.8344, 'Viana do Castelo'],
+  ['Póvoa de Varzim', 'cidade', 41.3833, -8.7600, 'Póvoa de Varzim'], ['Vila do Conde', 'cidade', 41.3517, -8.7475, 'Vila do Conde'], ['Penafiel', 'cidade', 41.2083, -8.2833, 'Penafiel'], ['Braga', 'cidade', 41.5454, -8.4265, 'Braga'], ['Guimarães', 'cidade', 41.4425, -8.2918, 'Guimarães'], ['Viana do Castelo', 'cidade', 41.6918, -8.8344, 'Viana do Castelo'],
   ['Aveiro', 'cidade', 40.6405, -8.6538, 'Aveiro'], ['Coimbra', 'cidade', 40.2033, -8.4103, 'Coimbra'], ['Viseu', 'cidade', 40.6566, -7.9125, 'Viseu'], ['Leiria', 'cidade', 39.7436, -8.8071, 'Leiria'],
   ['Lisboa', 'cidade', 38.7223, -9.1393, 'Lisboa'], ['Alvalade', 'zona', 38.7509, -9.1404, 'Lisboa'], ['Parque das Nações', 'zona', 38.7680, -9.0940, 'Lisboa'], ['Baixa de Lisboa', 'zona', 38.7107, -9.1365, 'Lisboa'],
   ['Belém', 'zona', 38.6979, -9.2063, 'Lisboa'], ['Campo de Ourique', 'zona', 38.7187, -9.1650, 'Lisboa'], ['Benfica', 'zona', 38.7499, -9.2008, 'Lisboa'], ['Cedofeita', 'zona', 41.1530, -8.6205, 'Porto'], ['Avenidas Novas', 'zona', 38.7379, -9.1466, 'Lisboa'],
@@ -1740,7 +1743,7 @@ const PLACES = [
   ['Setúbal', 'cidade', 38.5244, -8.8882, 'Setúbal'], ['Évora', 'cidade', 38.5714, -7.9135, 'Évora'], ['Faro', 'cidade', 37.0194, -7.9322, 'Faro'], ['Albufeira', 'cidade', 37.0889, -8.2503, 'Albufeira'],
   ['Portimão', 'cidade', 37.1386, -8.5378, 'Portimão'], ['Lagos', 'cidade', 37.1028, -8.6730, 'Lagos'], ['Funchal', 'cidade', 32.6669, -16.9241, 'Funchal'], ['Ponta Delgada', 'cidade', 37.7412, -25.6756, 'Ponta Delgada'],
 ];
-const POSTAL = [[4000, 4369, 'Porto'], [4400, 4439, 'Vila Nova de Gaia'], [4450, 4469, 'Matosinhos'], [4470, 4479, 'Maia'], [4420, 4420, 'Gondomar'], [4440, 4440, 'Valongo'], [4490, 4499, 'Póvoa de Varzim'], [4560, 4564, 'Penafiel'], [4700, 4719, 'Braga'],
+const POSTAL = [[4000, 4369, 'Porto'], [4400, 4439, 'Vila Nova de Gaia'], [4450, 4469, 'Matosinhos'], [4470, 4479, 'Maia'], [4420, 4420, 'Gondomar'], [4440, 4440, 'Valongo'], [4480, 4489, 'Vila do Conde'], [4490, 4499, 'Póvoa de Varzim'], [4560, 4564, 'Penafiel'], [4700, 4719, 'Braga'],
   [4800, 4839, 'Guimarães'], [4900, 4935, 'Viana do Castelo'], [3800, 3829, 'Aveiro'], [3000, 3049, 'Coimbra'], [3500, 3519, 'Viseu'], [2400, 2419, 'Leiria'], [1000, 1999, 'Lisboa'], [2750, 2779, 'Cascais'],
   [2780, 2799, 'Oeiras'], [2800, 2829, 'Almada'], [2710, 2714, 'Sintra'], [2900, 2929, 'Setúbal'], [7000, 7009, 'Évora'], [8000, 8099, 'Faro'], [8200, 8201, 'Albufeira'], [8500, 8501, 'Portimão'], [8600, 8601, 'Lagos'],
   [9000, 9099, 'Funchal'], [9500, 9599, 'Ponta Delgada']];
@@ -1987,7 +1990,7 @@ const BORDER = [[41.87, -8.87], [42.04, -8.64], [42.15, -8.2], [41.9, -7.9], [41
 const RIVERS = [[[41.14, -8.67], [41.12, -8.5], [41.1, -8.25], [41.15, -7.85], [41.17, -7.5], [41.05, -7.05], [41.05, -6.85]], [[38.92, -8.98], [39.25, -8.6], [39.45, -8.2], [39.47, -7.85], [39.65, -7.53]], [[40.15, -8.87], [40.2, -8.42], [40.3, -8.2]]];
 const ROADS = [[[38.76, -9.11], [39.25, -8.7], [39.74, -8.75], [40.2, -8.43], [40.6, -8.58], [41.1, -8.6], [41.17, -8.61]], [[38.65, -9.15], [38.4, -8.75], [37.75, -8.38], [37.2, -8.2]], [[41.17, -8.61], [41.35, -8.5], [41.55, -8.43]],
   [[37.1, -8.67], [37.1, -8.3], [37.05, -7.95], [37.2, -7.45]], [[41.17, -8.65], [41.4, -8.73], [41.69, -8.83]], [[40.62, -8.62], [40.66, -7.91]], [[38.65, -8.9], [38.57, -7.91]], [[41.17, -8.6], [41.27, -7.75]], [[38.75, -9.13], [38.73, -9.42]], [[41.18, -8.7], [41.24, -8.62]]];
-const URBAN = { Lisboa: 7, Porto: 5, 'Vila Nova de Gaia': 4, Matosinhos: 3, Maia: 3, Braga: 4, Coimbra: 3.5, Aveiro: 3, Faro: 2.5, 'Setúbal': 3, Leiria: 2.5, Viseu: 2.5, 'Évora': 2, Almada: 3, Cascais: 2.5, Oeiras: 2.5, Sintra: 2, 'Guimarães': 2.5, 'Viana do Castelo': 2.2, 'Póvoa de Varzim': 2, Penafiel: 1.8, Gondomar: 2.5, Valongo: 2, Albufeira: 2, 'Portimão': 2, Lagos: 1.6 };
+const URBAN = { Lisboa: 7, Porto: 5, 'Vila Nova de Gaia': 4, Matosinhos: 3, Maia: 3, Braga: 4, Coimbra: 3.5, Aveiro: 3, Faro: 2.5, 'Setúbal': 3, Leiria: 2.5, Viseu: 2.5, 'Évora': 2, Almada: 3, Cascais: 2.5, Oeiras: 2.5, Sintra: 2, 'Guimarães': 2.5, 'Viana do Castelo': 2.2, 'Póvoa de Varzim': 2, 'Vila do Conde': 2, Penafiel: 1.8, Gondomar: 2.5, Valongo: 2, Albufeira: 2, 'Portimão': 2, Lagos: 1.6 };
 const MAJOR = ['Lisboa', 'Porto', 'Braga', 'Coimbra', 'Faro', 'Aveiro', 'Évora', 'Viseu', 'Leiria'];
 
 class MapView {
@@ -2048,6 +2051,7 @@ class MapView {
     s += `<path d="${this.path(BORDER)}" fill="none" stroke="#9AB4CC" stroke-width="1.4" stroke-dasharray="6 5"/>`;
     ROADS.forEach((r) => (s += `<path d="${this.path(r)}" fill="none" stroke="#fff" stroke-width="${z > 11 ? 9 : z > 9 ? 6 : 4}" stroke-linecap="round" stroke-linejoin="round"/><path d="${this.path(r)}" fill="none" stroke="#FFD98A" stroke-width="${z > 11 ? 5 : z > 9 ? 3 : 2}" stroke-linecap="round" stroke-linejoin="round"/>`));
     // raio de pesquisa e zona selecionada
+    (this.o.areas || []).forEach((a) => { const p = this.P(a.lat, a.lon); s += `<circle cx="${p.x}" cy="${p.y}" r="${Math.max(a.km * kp, 10)}" fill="${a.color}" fill-opacity=".22" stroke="${a.color}" stroke-width="2"/>`; });
     if (this.o.me && this.o.radiusKm) { const p = this.P(this.o.me.lat, this.o.me.lon); s += `<circle cx="${p.x}" cy="${p.y}" r="${this.o.radiusKm * kp}" fill="rgba(54,169,242,.07)" stroke="#36A9F2" stroke-width="1.5" stroke-dasharray="7 6"/>`; }
     const zsel = this.sel && this.o.zoneFor?.(this.sel);
     if (zsel) { const p = this.P(zsel.lat, zsel.lon); s += `<circle cx="${p.x}" cy="${p.y}" r="${zsel.km * kp}" fill="rgba(16,45,80,.08)" stroke="#102D50" stroke-width="1.5"/>`; if (this.o.me) { const m = this.P(this.o.me.lat, this.o.me.lon); s += `<path d="M${m.x},${m.y}L${p.x},${p.y}" stroke="#102D50" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>`; } }
@@ -2088,7 +2092,7 @@ const stars = (n) => `<span class="stars">${[1, 2, 3, 4, 5].map((i) => ic('star'
 const statusPill = (s) => `<span class="status st-${s}">${STATUS[s]}</span>`;
 const verified = (pro) => pro?.verified ? `<span class="verified" title="Perfil verificado">${ic('badge')}</span>` : '';
 const isFeatured = (pro) => !!(pro.featuredUntil && pro.featuredUntil >= ymd(new Date()));
-const CITIES = ['Aveiro', 'Braga', 'Coimbra', 'Faro', 'Lisboa', 'Maia', 'Matosinhos', 'Porto', 'Setúbal', 'Viseu', 'Vila Nova de Gaia', 'Póvoa de Varzim', 'Penafiel', 'Funchal', 'Ponta Delgada'];
+const CITIES = ['Aveiro', 'Braga', 'Coimbra', 'Faro', 'Lisboa', 'Maia', 'Matosinhos', 'Porto', 'Setúbal', 'Viseu', 'Vila Nova de Gaia', 'Póvoa de Varzim', 'Vila do Conde', 'Valongo', 'Gondomar', 'Penafiel', 'Funchal', 'Ponta Delgada'];
 const emptyState = (icon, title, text, cta = '') => `<div class="empty">${`<div class="ic-soft">${ic(icon)}</div>`}<h3>${title}</h3><p>${text}</p>${cta ? `<div class="mt16">${cta}</div>` : ''}</div>`;
 const backBtn = (to) => `<button class="icon-btn" data-a="back" data-to="${to || ''}" aria-label="Voltar">${ic('arrowL')}</button>`;
 const logo = (v = '') => `<a href="#inicio" class="logo ${v}" aria-label="CoachUp"><img src="${__IMG[v.includes('white') ? 'logo-white' : 'logo']}" alt="CoachUp"></a>`;
@@ -2339,7 +2343,7 @@ function vPro(u, id) {
       ${p.methodology ? `<div class="sec-h"><h2>Metodologia</h2></div><p style="color:var(--text2);white-space:pre-wrap">${esc(p.methodology)}</p>` : ''}
       ${p.differentiators ? `<div class="sec-h"><h2>O que me diferencia</h2></div><p style="color:var(--text2);white-space:pre-wrap">${esc(p.differentiators)}</p>` : ''}
       <div class="card mt16">${row('briefcase', 'Profissão', esc(p.profession))}${row('building', 'Onde trabalha', esc(p.workplace || p.gym))}${row('dumbbell', 'Ginásios', esc((p.geo?.gyms || []).map((g) => `${g.name} (${g.label})`).join(' · ') || (p.gyms || []).join(', ')))}${row('home', 'Atendimento', [p.geo?.homeVisits ? `Ao domicílio até ${p.geo.radiusKm} km` : '', p.geo?.immediate ? 'Aceita pedidos imediatos' : ''].filter(Boolean).join(' · '))}
-      ${row('pin', 'Localização', esc([p.city, p.zone].filter(Boolean).join(' · ')))}${row('wifi', 'Modalidades', p.modalities.map((x) => MODALITIES[x]).join(' · '))}
+      ${row('pin', 'Localização', esc([p.city, p.zone].filter(Boolean).join(' · ')) + (p.city ? ` ${gmLink(gmSearch([p.zone, p.city, 'Portugal'].filter(Boolean).join(', ')), 'Ver no Google Maps')}` : ''))}${row('wifi', 'Modalidades', p.modalities.map((x) => MODALITIES[x]).join(' · '))}
       ${row('target', 'Estilo de treino', L([p.style], STYLES).join(''))}${row('globe', 'Idiomas', esc(p.languages.join(', ')))}${row('clock', 'Tempo de resposta', 'Responde ' + esc(p.responseTime))}</div>
       ${p.modalities.includes('online') && (!u || u.role === 'client') ? `<div class="online-banner" style="margin-top:14px">${ic('globe')}<div class="grow"><b>Vives longe? Treina online</b><div class="xs">${esc(pu.name)} dá sessões por videochamada para todo o país.</div></div><button class="btn btn-lime btn-sm" data-a="book" data-pro="${p.userId}">Marcar sessão</button></div>` : ''}
        ${compatSection(p, u)}
@@ -2468,6 +2472,7 @@ function bookingCard(b, u) {
     <div class="req-meta"><div class="mini-stat"><div class="l">Data</div><div class="b small">${fmtDate(b.date)}</div></div><div class="mini-stat"><div class="l">Hora</div><div class="b small">${b.time}</div></div><div class="mini-stat"><div class="l">Valor</div><div class="b small lime">${b.priceMode === 'consulta' ? 'A combinar' : euro(b.priceCents)}</div></div></div>
     <div class="row wrap xs muted mt12" style="gap:6px"><span class="tag">${ic(b.place?.k === 'online' || b.modality === 'online' ? 'laptop' : b.place?.k === 'domicilio' ? 'home' : 'mapPin2')}${esc(place)}</span>${b.immediate ? `<span class="tag ok">${ic('zap')}Sessão imediata</span>` : ''}<span>Pedido ${ago(b.createdAt)}</span>${reviewed ? `<span class="tag lime">${ic('star')} Avaliado</span>` : ''}</div>
     ${addr ? `<div class="inset small mt12">${ic('home')} ${esc(addr)}</div>` : ''}
+    ${(() => { if (b.modality === 'online' || !['pendente', 'aceite', 'contraproposta'].includes(b.status)) return ''; const city = proByUser(b.proId)?.city || ''; const dest = b.place?.k === 'domicilio' ? (addr && !addr.startsWith('Morada visível') ? addr : '') : b.place?.label && b.place.k !== 'online' ? [b.place.label, city].filter(Boolean).join(', ') : ''; return dest ? `<div class="mt8">${gmLink(gmDir(dest), 'Como chegar (Google Maps)')}</div>` : ''; })()}
     ${b.notes ? `<div class="inset small mt12">“${esc(b.notes)}”</div>` : ''}
     ${isPro ? clientAnswersForPro(b, u) : ''}${videoBlock(b, isPro)}
     ${isPro && b.commissionRate ? `<p class="xs dim mt8">Comissão da plataforma (${Math.round(b.commissionRate * 100)}%): ${euro(Math.round(b.priceCents * b.commissionRate))} — cobrança ainda não ativa.</p>` : ''}
@@ -3589,11 +3594,12 @@ function admZones() {
   const wantMax = Math.max(1, ...goals.map((g) => g.want));
   return `${pageHead('Zonas e <span class="it">procura</span>', 'Onde há clientes sem profissionais por perto')}
     <div class="kpis">${admStat('pin', 'Localidades com atividade', rows.filter((r) => r.st[2]).length)}${admStat('alert', 'Zonas a reforçar', gaps.length, 'Sem PTs ou com procura alta')}${admStat('dumbbell', 'Profissionais visíveis', pros.length)}${admStat('globe', 'Dão treino online', pros.filter((p) => p.modalities.includes('online')).length, 'Cobrem todo o país')}</div>
-    <div class="card mt16" style="padding:0;overflow:hidden"><div style="height:440px;position:relative"><div id="zmap" data-map="zones" style="position:absolute;inset:0"></div></div>
-      <div class="zn-legend">${ZONE_ST.map(([k, l]) => `<span><i class="zn-dot zn-${k}"></i>${l}</span>`).join('')}<span class="xs muted">O número em cada ponto é o de profissionais visíveis. Toca num ponto para ver o detalhe.</span></div></div>
-    ${gaps.length ? `<div class="card mt16"><b class="small">${ic('target')} Onde recrutar profissionais</b><p class="xs muted">Clientes nestas zonas têm poucas ou nenhumas opções presenciais. Até lá, mostra-lhes os profissionais online.</p>${gaps.map((r) => `<div class="list-row"><span class="grow small b">${esc(r.c)}</span><span class="xs muted">${r.nc} ${r.nc === 1 ? 'cliente' : 'clientes'} · ${r.np} PT</span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></div>`).join('')}</div>` : ''}
+    <div class="card mt16" style="padding:0;overflow:hidden"><div class="row between wrap" style="padding:12px 16px;gap:8px;border-bottom:1px solid var(--line)"><b class="small">${ic('pin')} Mapa por zona</b><div class="chips">${[['norte', 'Grande Porto e Norte'], ['pt', 'Portugal']].map(([k, l]) => `<button class="chip ${(S.adm.zView || 'norte') === k ? 'on' : ''}" data-a="adm-set" data-k="zView" data-v="${k}">${l}</button>`).join('')}</div></div>
+      <div style="height:460px;position:relative"><div id="zmap" data-map="zones" style="position:absolute;inset:0"></div></div>
+      <div class="zn-legend">${S._zrows.filter((r) => (S.adm.zView || 'norte') === 'pt' || REGIONS[r.c] === 'Norte' || r.pl.lat > 40.9).map((r) => `<span><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</span>`).join('')}<span class="xs muted" style="flex-basis:100%">Cada zona tem a sua cor. O número em cada ponto é o de profissionais visíveis; toca num ponto para ver o detalhe e abrir no Google Maps.</span></div></div>
+    ${gaps.length ? `<div class="card mt16"><b class="small">${ic('target')} Onde recrutar profissionais</b><p class="xs muted">Clientes nestas zonas têm poucas ou nenhumas opções presenciais. Até lá, mostra-lhes os profissionais online.</p>${gaps.map((r) => `<div class="list-row"><span class="grow small b"><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</span><span class="xs muted">${r.nc} ${r.nc === 1 ? 'cliente' : 'clientes'} · ${r.np} PT</span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></div>`).join('')}</div>` : ''}
     <div class="tbl mt16"><div class="tr tr5 th"><span>Localidade</span><span>Profissionais</span><span>Clientes</span><span>Pedidos</span><span>Situação</span></div>
-    ${rows.map((r) => `<div class="tr tr5"><span class="small b"><i class="zn-dot zn-${r.st[3]}"></i>${esc(r.c)}</span><span class="small num">${r.np}${r.online ? ` <span class="xs muted">(${r.online} online)</span>` : ''}</span><span class="small num">${r.nc}</span><span class="small num">${r.nb}</span><span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></span></div>`).join('')}</div>
+    ${rows.map((r) => `<div class="tr tr5"><span class="small b"><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</span><span class="small num">${r.np}${r.online ? ` <span class="xs muted">(${r.online} online)</span>` : ''}</span><span class="small num">${r.nc}</span><span class="small num">${r.nb}</span><span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></span></div>`).join('')}</div>
     <div class="card mt16"><b class="small">${ic('target')} Objetivos dos clientes vs. profissionais que os trabalham</b>
     ${goals.length ? goals.map((g) => `<div class="bar-row mt12"><span style="width:150px" class="small">${esc(g.l)}</span><span class="bar"><i style="width:${g.want / wantMax * 100}%"></i></span><b class="small" style="width:120px;text-align:right">${g.want} cli. · ${g.have} PT</b></div>`).join('') : '<p class="small muted mt8">Ainda não há clientes com objetivos indicados.</p>'}
     <p class="xs muted mt8">No topo ficam os objetivos com mais clientes e menos profissionais.</p></div>`;
@@ -3872,10 +3878,12 @@ let DMAP = null;
 const MAPS = {
   zones(el) {
     const rows = S._zrows || [];
-    const items = rows.map((r) => ({ id: 'z-' + r.c, lat: r.pl.lat, lon: r.pl.lon, label: `${r.c}: ${r.st[0]}`, cls: 'zn zn-' + r.st[3], html: `<b>${r.np}</b>` }));
-    const mv = new MapView(el, { items, center: { lat: 39.95, lon: -8.1 }, zoom: 6.6, legend: false, noCluster: true,
-      popup: (id) => { const r = rows.find((x) => 'z-' + x.c === id); if (!r) return ''; return `<button class="x" data-pop-x aria-label="Fechar">${ic('x')}</button><b style="display:block;padding-right:22px">${esc(r.c)}</b><div class="xs mt8"><i class="zn-dot zn-${r.st[3]}"></i>${r.st[0]}</div><div class="xs muted mt8">${r.np} PT visíveis${r.online ? ` (${r.online} online)` : ''} · ${r.nc} clientes · ${r.nb} pedidos</div>`; } });
-    void mv;
+    const items = rows.map((r) => ({ id: 'z-' + r.c, lat: r.pl.lat, lon: r.pl.lon, label: `${r.c}: ${r.st[0]}`, cls: 'zn', html: `<b style="--zc:${zoneColor(r.c)}">${r.np}</b>` }));
+    const areas = rows.map((r) => ({ lat: r.pl.lat, lon: r.pl.lon, km: 4, color: zoneColor(r.c) }));
+    const north = S.adm.zView !== 'pt';
+    const mv = new MapView(el, { items, areas, center: north ? { lat: 41.25, lon: -8.53 } : { lat: 39.95, lon: -8.1 }, zoom: north ? 10.3 : 6.6, legend: false, noCluster: true,
+      popup: (id) => { const r = rows.find((x) => 'z-' + x.c === id); if (!r) return ''; return `<button class="x" data-pop-x aria-label="Fechar">${ic('x')}</button><b style="display:block;padding-right:22px"><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</b><div class="xs mt8" style="color:${r.st[1]}">${r.st[0]}</div><div class="xs muted mt8">${r.np} PT visíveis${r.online ? ` (${r.online} online)` : ''} · ${r.nc} clientes · ${r.nb} pedidos</div><div class="mt8">${gmLink(gmSearch(r.c + ', Portugal'), 'Ver no Google Maps')}</div>`; } });
+    S._zmv = mv;
   },
   discover(el) {
     const u = Auth.current(); const rows = S._rows || [];
@@ -4126,6 +4134,14 @@ function footer() {
     <div class="bottom"><span>© ${new Date().getFullYear()} CoachUp. Todos os direitos reservados.</span></div></footer>`;
 }
 // Redes sociais da CoachUp: preencher com o endereço completo de cada perfil (https://...). Só aparecem as que tiverem endereço.
+// Cada zona tem a sua cor (pedido do professor). As restantes recebem uma cor fixa da paleta.
+const ZONE_COLORS = { 'Póvoa de Varzim': '#2563EB', 'Matosinhos': '#EAB308', 'Valongo': '#EC4899', 'Penafiel': '#DC2626', 'Porto': '#7C3AED', 'Vila Nova de Gaia': '#0D9488', 'Maia': '#EA580C', 'Gondomar': '#16A34A', 'Vila do Conde': '#06B6D4', 'Braga': '#64748B', 'Lisboa': '#0F766E', 'Aveiro': '#0284C7', 'Coimbra': '#B45309', 'Faro': '#F97316', 'Setúbal': '#65A30D', 'Viseu': '#BE185D', 'Funchal': '#4F46E5', 'Ponta Delgada': '#059669' };
+const ZONE_PALETTE = ['#2563EB', '#EAB308', '#EC4899', '#DC2626', '#7C3AED', '#0D9488', '#EA580C', '#16A34A', '#06B6D4', '#9333EA'];
+const zoneColor = (c) => ZONE_COLORS[c] || ZONE_PALETTE[[...String(c || '')].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % ZONE_PALETTE.length];
+// Abrir no Google Maps (app no telemóvel/iPad, site no computador). Sem chave: usa os endereços públicos do Google Maps.
+const gmSearch = (q) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+const gmDir = (q) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q);
+const gmLink = (url, label) => `<a class="gm-link" href="${url}" target="_blank" rel="noopener noreferrer">${ic('mapPin2')}${label}</a>`;
 const SOCIAL = [['Instagram', ''], ['TikTok', ''], ['LinkedIn', '']];
 function simplePage(title, sub, body) { return { bare: true, html: `<div class="lp">${lpNav()}<section class="lp-sec"><div class="lp-in" style="max-width:820px">${pageHead(title, sub)}${body}</div></section>${footer()}</div>` }; }
 const vContact = () => simplePage('Fala <span class="it">connosco</span>', 'Dúvidas, parcerias ou imprensa.', `<div class="card"><div class="list-row"><span class="ic">${ic('mail')}</span><div class="grow"><div class="small b">Email</div><div class="xs muted">[email de contacto a definir antes do lançamento]</div></div></div><div class="list-row"><span class="ic">${ic('chat')}</span><div class="grow"><div class="small b">Utilizadores registados</div><div class="xs muted">Usa as mensagens dentro da plataforma para falar com profissionais.</div></div></div></div><p class="xs dim mt12">O formulário de contacto será ativado quando houver um servidor de email configurado.</p>`);
