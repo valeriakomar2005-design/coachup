@@ -1132,6 +1132,8 @@ button.tr:hover{background:var(--ice)}
 .mk.zn .mk-pin{background:#fff}.mk.zn .mk-pin b{display:grid;place-items:center;width:100%;height:100%;border-radius:inherit;background:var(--zc);color:#fff}
 .gm-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--sky-text);text-decoration:none;white-space:nowrap}
 .gm-link:hover{text-decoration:underline}.gm-link svg{width:15px;height:15px}
+.gm-embed{display:block;width:100%;height:320px;border:0;background:#EAF2FA}
+@media(max-width:700px){.gm-embed{height:260px}}
 /* ===== Refinamentos de design ===== */
 :root{--sky-text:#1170B5;--dim:#6C7F96;--shadow-sm:0 1px 2px rgba(16,45,80,.06),0 4px 14px -6px rgba(16,45,80,.10)}
 body{font-size:15.5px;line-height:1.55;text-rendering:optimizeLegibility}
@@ -2345,6 +2347,7 @@ function vPro(u, id) {
       <div class="card mt16">${row('briefcase', 'Profissão', esc(p.profession))}${row('building', 'Onde trabalha', esc(p.workplace || p.gym))}${row('dumbbell', 'Ginásios', esc((p.geo?.gyms || []).map((g) => `${g.name} (${g.label})`).join(' · ') || (p.gyms || []).join(', ')))}${row('home', 'Atendimento', [p.geo?.homeVisits ? `Ao domicílio até ${p.geo.radiusKm} km` : '', p.geo?.immediate ? 'Aceita pedidos imediatos' : ''].filter(Boolean).join(' · '))}
       ${row('pin', 'Localização', esc([p.city, p.zone].filter(Boolean).join(' · ')) + (p.city ? ` ${gmLink(gmSearch([p.zone, p.city, 'Portugal'].filter(Boolean).join(', ')), 'Ver no Google Maps')}` : ''))}${row('wifi', 'Modalidades', p.modalities.map((x) => MODALITIES[x]).join(' · '))}
       ${row('target', 'Estilo de treino', L([p.style], STYLES).join(''))}${row('globe', 'Idiomas', esc(p.languages.join(', ')))}${row('clock', 'Tempo de resposta', 'Responde ' + esc(p.responseTime))}</div>
+      ${GMAPS_KEY && p.city ? `<div class="card mt16" style="padding:0;overflow:hidden"><div class="row between" style="padding:12px 16px"><b class="small">${ic('pin')} Zona onde trabalha</b>${gmLink(gmSearch([p.zone, p.city, 'Portugal'].filter(Boolean).join(', ')), 'Abrir no Google Maps')}</div>${gmEmbed([p.zone, p.city, 'Portugal'].filter(Boolean).join(', '), p.zone ? 14 : 12)}<p class="xs muted" style="padding:8px 16px 12px">Mostramos só a zona aproximada, nunca a morada do profissional.</p></div>` : ''}
       ${p.modalities.includes('online') && (!u || u.role === 'client') ? `<div class="online-banner" style="margin-top:14px">${ic('globe')}<div class="grow"><b>Vives longe? Treina online</b><div class="xs">${esc(pu.name)} dá sessões por videochamada para todo o país.</div></div><button class="btn btn-lime btn-sm" data-a="book" data-pro="${p.userId}">Marcar sessão</button></div>` : ''}
        ${compatSection(p, u)}
       ${p.clientTypes?.length ? `<div class="sec-h"><h2>Clientes que acompanho</h2></div><div class="row wrap" style="gap:8px">${L(p.clientTypes, CLIENT_TYPES).map((x) => `<span class="tag">${esc(x)}</span>`).join('')}</div>` : ''}
@@ -3597,6 +3600,7 @@ function admZones() {
     <div class="card mt16" style="padding:0;overflow:hidden"><div class="row between wrap" style="padding:12px 16px;gap:8px;border-bottom:1px solid var(--line)"><b class="small">${ic('pin')} Mapa por zona</b><div class="chips">${[['norte', 'Grande Porto e Norte'], ['pt', 'Portugal']].map(([k, l]) => `<button class="chip ${(S.adm.zView || 'norte') === k ? 'on' : ''}" data-a="adm-set" data-k="zView" data-v="${k}">${l}</button>`).join('')}</div></div>
       <div style="height:460px;position:relative"><div id="zmap" data-map="zones" style="position:absolute;inset:0"></div></div>
       <div class="zn-legend">${S._zrows.filter((r) => (S.adm.zView || 'norte') === 'pt' || REGIONS[r.c] === 'Norte' || r.pl.lat > 40.9).map((r) => `<span><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</span>`).join('')}<span class="xs muted" style="flex-basis:100%">Cada zona tem a sua cor. O número em cada ponto é o de profissionais visíveis; toca num ponto para ver o detalhe e abrir no Google Maps.</span></div></div>
+    ${GMAPS_KEY ? `<div class="card mt16" id="zgm" style="padding:0;overflow:hidden"><div class="row between wrap" style="padding:12px 16px;gap:8px;border-bottom:1px solid var(--line)"><b class="small">${ic('pin')} Google Maps: <i class="zn-dot" style="background:${zoneColor(S.adm.zGm || 'Porto')};margin-left:4px"></i>${esc(S.adm.zGm || 'Porto')}</b><div class="chips">${S._zrows.filter((r) => r.pl.lat > 40.9 && r.pl.lon > -9).slice(0, 12).map((r) => `<button class="chip ${(S.adm.zGm || 'Porto') === r.c ? 'on' : ''}" data-a="zgm" data-c="${esc(r.c)}">${esc(r.c)}</button>`).join('')}</div></div>${gmEmbed((S.adm.zGm || 'Porto') + ', Portugal', 12)}</div>` : ''}
     ${gaps.length ? `<div class="card mt16"><b class="small">${ic('target')} Onde recrutar profissionais</b><p class="xs muted">Clientes nestas zonas têm poucas ou nenhumas opções presenciais. Até lá, mostra-lhes os profissionais online.</p>${gaps.map((r) => `<div class="list-row"><span class="grow small b"><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</span><span class="xs muted">${r.nc} ${r.nc === 1 ? 'cliente' : 'clientes'} · ${r.np} PT</span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></div>`).join('')}</div>` : ''}
     <div class="tbl mt16"><div class="tr tr5 th"><span>Localidade</span><span>Profissionais</span><span>Clientes</span><span>Pedidos</span><span>Situação</span></div>
     ${rows.map((r) => `<div class="tr tr5"><span class="small b"><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</span><span class="small num">${r.np}${r.online ? ` <span class="xs muted">(${r.online} online)</span>` : ''}</span><span class="small num">${r.nc}</span><span class="small num">${r.nb}</span><span><span class="tag" style="color:${r.st[1]}">${r.st[0]}</span></span></div>`).join('')}</div>
@@ -3882,7 +3886,7 @@ const MAPS = {
     const areas = rows.map((r) => ({ lat: r.pl.lat, lon: r.pl.lon, km: 4, color: zoneColor(r.c) }));
     const north = S.adm.zView !== 'pt';
     const mv = new MapView(el, { items, areas, center: north ? { lat: 41.25, lon: -8.53 } : { lat: 39.95, lon: -8.1 }, zoom: north ? 10.3 : 6.6, legend: false, noCluster: true,
-      popup: (id) => { const r = rows.find((x) => 'z-' + x.c === id); if (!r) return ''; return `<button class="x" data-pop-x aria-label="Fechar">${ic('x')}</button><b style="display:block;padding-right:22px"><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</b><div class="xs mt8" style="color:${r.st[1]}">${r.st[0]}</div><div class="xs muted mt8">${r.np} PT visíveis${r.online ? ` (${r.online} online)` : ''} · ${r.nc} clientes · ${r.nb} pedidos</div><div class="mt8">${gmLink(gmSearch(r.c + ', Portugal'), 'Ver no Google Maps')}</div>`; } });
+      popup: (id) => { const r = rows.find((x) => 'z-' + x.c === id); if (!r) return ''; return `<button class="x" data-pop-x aria-label="Fechar">${ic('x')}</button><b style="display:block;padding-right:22px"><i class="zn-dot" style="background:${zoneColor(r.c)}"></i>${esc(r.c)}</b><div class="xs mt8" style="color:${r.st[1]}">${r.st[0]}</div><div class="xs muted mt8">${r.np} PT visíveis${r.online ? ` (${r.online} online)` : ''} · ${r.nc} clientes · ${r.nb} pedidos</div><div class="mt8 row wrap" style="gap:10px">${GMAPS_KEY ? `<button type="button" class="btn btn-ghost btn-xs" data-a="zgm" data-c="${esc(r.c)}">${ic('pin')} Ver aqui no Google Maps</button>` : ''}${gmLink(gmSearch(r.c + ', Portugal'), 'Abrir no Google Maps')}</div>`; } });
     S._zmv = mv;
   },
   discover(el) {
@@ -4141,6 +4145,9 @@ const zoneColor = (c) => ZONE_COLORS[c] || ZONE_PALETTE[[...String(c || '')].red
 // Abrir no Google Maps (app no telemóvel/iPad, site no computador). Sem chave: usa os endereços públicos do Google Maps.
 const gmSearch = (q) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 const gmDir = (q) => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q);
+// Chave do Google Maps (Maps Demo Key do grupo). É uma chave de navegador: fica visível no site e deve estar restrita ao endereço do site na consola da Google.
+const GMAPS_KEY = 'AIzaSyD-xCVFuRXyxozdAY_f8KWKqWlVV2nCclc';
+const gmEmbed = (q, zoom = 12) => (GMAPS_KEY ? `<iframe class="gm-embed" title="Mapa Google de ${esc(q)}" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps/embed/v1/place?key=${GMAPS_KEY}&q=${encodeURIComponent(q)}&zoom=${zoom}&language=pt-PT&region=PT"></iframe>` : '');
 const gmLink = (url, label) => `<a class="gm-link" href="${url}" target="_blank" rel="noopener noreferrer">${ic('mapPin2')}${label}</a>`;
 const SOCIAL = [['Instagram', ''], ['TikTok', ''], ['LinkedIn', '']];
 function simplePage(title, sub, body) { return { bare: true, html: `<div class="lp">${lpNav()}<section class="lp-sec"><div class="lp-in" style="max-width:820px">${pageHead(title, sub)}${body}</div></section>${footer()}</div>` }; }
@@ -5041,6 +5048,7 @@ Object.assign(A, {
   'pt-pref': (el) => { const u = requireUser(); if (!u) return; u.prefs ||= {}; u.prefs.ptGender = 'indiferente'; u.womenOnly = false; S.d.F.gender = 'qualquer'; Repo.save(); toast('Preferência de PT alterada para “Indiferente”.'); render(true); },
   'ai-run': (el) => aiRun(el.dataset.id),
   'ai-qs': () => aiQs(),
+  zgm: (el) => { S.adm.zGm = el.dataset.c; render(true); setTimeout(() => $('#zgm')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); },
   'legal-doc': (el) => { S.sheet.doc = el.dataset.doc; renderSheet(); const s = $('#sheet-root .sheet'); if (s) s.scrollTop = 0; },
   'lp-online': (el, ev) => { ev.preventDefault(); S.d.F.modality = 'online'; go('explorar'); },
   'geo-yes': () => { geoAskSet('sim'); try { sessionStorage.setItem(GEO_KEY, '1'); } catch {} closeSheet(); toast('A obter localização…'); locateNow(false); },
