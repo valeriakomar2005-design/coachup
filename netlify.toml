@@ -1,0 +1,9 @@
+[build]
+  publish = "."
+  command = ""
+
+# A administração não deve aparecer em motores de busca
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
