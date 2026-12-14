@@ -1408,6 +1408,19 @@ const Cloud = {
   async signOut() { const a = this.auth; this.saveAuth(null); if (a) { try { await fetch(SUPABASE.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: SUPABASE.key, Authorization: 'Bearer ' + a.access_token } }); } catch { } } },
   async setPassword(password) { await this.fresh(); await this.call('/auth/v1/user', { method: 'PUT', body: { password } }); },
   async checkPassword(email, password) { try { await this.signIn(email, password); return true; } catch { return false; } },
+  // Fotografias e vídeos: ficheiros no espaço "fotos" do Supabase (pasta da conta). Sem ligação, ficam nos dados.
+  async storeMedia(src, kind = 'foto') {
+    if (!this.on || !this.auth || typeof src !== 'string' || !src.startsWith('data:')) return src;
+    try {
+      await this.fresh();
+      const blob = await (await fetch(src)).blob();
+      const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' })[blob.type] || 'bin';
+      const path = `${this.auth.userId}/${kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+      const r = await fetch(`${SUPABASE.url}/storage/v1/object/fotos/${path}`, { method: 'POST', headers: { apikey: SUPABASE.key, Authorization: 'Bearer ' + this.auth.access_token, 'Content-Type': blob.type || 'application/octet-stream', 'cache-control': '31536000' }, body: blob });
+      if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 120)}`);
+      return `${SUPABASE.url}/storage/v1/object/public/fotos/${path}`;
+    } catch (e) { logEvent('warn', 'cloud', `Fotografia guardada nos dados (falhou o envio para o Storage): ${e.message || e}`); return src; }
+  },
   // Recuperação da palavra-passe (o email sai pelo servidor de email configurado no Supabase)
   async recover(email) { const back = location.origin + location.pathname; await this.call('/auth/v1/recover?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: { email }, bearer: false }); },
   async verifyRecovery(email, token) { return (await this.call('/auth/v1/verify', { method: 'POST', body: { type: 'recovery', email, token }, bearer: false })).json(); },
@@ -4894,13 +4907,13 @@ async function readMedia(file, max) { return file.type.startsWith('video/') ? { 
 async function onUpload(input) {
   const file = input.files?.[0]; if (!file) return; const kind = input.dataset.up; const u = Auth.current(); if (!u) return;
   try {
-    if (kind === 'avatar') { u.avatar = await readImage(file, 400, 0.82); Repo.save(); toast('Fotografia atualizada.'); }
-    else if (kind === 'cover') { proByUser(u.id).cover = await readImage(file, 1400, 0.78); Repo.save(); toast('Capa atualizada.'); }
-    else if (kind === 'gallery') { const m = await readMedia(file, 1080); proByUser(u.id).gallery.push({ id: uid('g'), ...m, createdAt: nowISO() }); Repo.save(); toast('Adicionado à galeria.'); }
-    else if (kind === 'sponsor') { if (!can(u, 'content')) throw new Error('Sem permissão.'); if (file.size > 3e6) throw new Error('Imagem demasiado grande.'); const img = await readImage(file, 600, 0.8); if (img.length > 420000) throw new Error('A imagem fica acima de 300 KB. Usa uma mais pequena.'); S.sheet.image = img; renderSheet(); return; }
+    if (kind === 'avatar') { u.avatar = await Cloud.storeMedia(await readImage(file, 400, 0.82), 'perfil'); Repo.save(); toast('Fotografia atualizada.'); }
+    else if (kind === 'cover') { proByUser(u.id).cover = await Cloud.storeMedia(await readImage(file, 1400, 0.78), 'capa'); Repo.save(); toast('Capa atualizada.'); }
+    else if (kind === 'gallery') { const m = await readMedia(file, 1080); m.src = await Cloud.storeMedia(m.src, 'galeria'); proByUser(u.id).gallery.push({ id: uid('g'), ...m, createdAt: nowISO() }); Repo.save(); toast('Adicionado à galeria.'); }
+    else if (kind === 'sponsor') { if (!can(u, 'content')) throw new Error('Sem permissão.'); if (file.size > 3e6) throw new Error('Imagem demasiado grande.'); const img = await readImage(file, 600, 0.8); if (img.length > 420000) throw new Error('A imagem fica acima de 300 KB. Usa uma mais pequena.'); S.sheet.image = await Cloud.storeMedia(img, 'patrocinio'); renderSheet(); return; }
     else if (kind === 'cert') { const p = proByUser(u.id); if (p.documents.length >= 4) throw new Error('Máximo de 4 documentos.'); p.documents.push({ id: uid('doc'), name: file.name.slice(0, 60), src: await readImage(file, 1400, 0.82), status: 'pendente', uploadedAt: nowISO() }); if (p.published && p.verificationStatus !== 'verificado') p.verificationStatus = 'pendente'; Repo.save(); logEvent('info', 'validacao', 'Documento submetido para validação', u.id); toast('Documento enviado para validação.'); }
-    else if (kind === 'portfolio') { if (!S.ob?.data?.mediaConsent) throw new Error('Confirma primeiro o consentimento.'); const m = await readMedia(file, 1080); proByUser(u.id).gallery.push({ id: uid('g'), ...m, consent: true, createdAt: nowISO() }); Repo.save(); toast('Adicionado à galeria.'); }
-    else if (kind === 'post') { const t = S.compose.type; if (t === 'video' && !file.type.startsWith('video/')) throw new Error('Escolhe um vídeo.'); if (t === 'foto' && !file.type.startsWith('image/')) throw new Error('Escolhe uma fotografia.'); S.compose.media = await readMedia(file, 1280); }
+    else if (kind === 'portfolio') { if (!S.ob?.data?.mediaConsent) throw new Error('Confirma primeiro o consentimento.'); const m = await readMedia(file, 1080); m.src = await Cloud.storeMedia(m.src, 'galeria'); proByUser(u.id).gallery.push({ id: uid('g'), ...m, consent: true, createdAt: nowISO() }); Repo.save(); toast('Adicionado à galeria.'); }
+    else if (kind === 'post') { const t = S.compose.type; if (t === 'video' && !file.type.startsWith('video/')) throw new Error('Escolhe um vídeo.'); if (t === 'foto' && !file.type.startsWith('image/')) throw new Error('Escolhe uma fotografia.'); S.compose.media = await readMedia(file, 1280); S.compose.media.src = await Cloud.storeMedia(S.compose.media.src, 'publicacao'); }
     render(true);
   } catch (e) { toast(e.message, 'err'); input.value = ''; }
 }

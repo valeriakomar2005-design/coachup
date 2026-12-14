@@ -49,6 +49,10 @@ Para preparar o projeto (uma vez):
    palavra-passe de app). Em Authentication → URL Configuration, pôr o endereço do site em *Site URL* e em *Redirect URLs*.
    No modelo «Reset Password», incluir `{{ .Token }}` para o email levar o código.
 
+Fotografias: ficam como ficheiros no Storage do Supabase, no espaço **fotos** (uma pasta por conta), e as
+tabelas legíveis (contas, profissionais, fotografias, serviços, marcações, avaliações, mensagens, notificações,
+publicações, patrocínios) mostram os dados com colunas no Table Editor — ver `supabase/fotos-e-tabelas.sql`.
+
 Como funciona: cada registo é uma linha da tabela `app_rows`, com regras de segurança (RLS) por linha:
 perfis e serviços são públicos; email, saúde, preferências, documentos, marcações, mensagens e notificações
 só são vistos pelas pessoas envolvidas e pela administração. Ninguém se pode promover a administrador, reativar
