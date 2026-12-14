@@ -1408,6 +1408,22 @@ const Cloud = {
   async signOut() { const a = this.auth; this.saveAuth(null); if (a) { try { await fetch(SUPABASE.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: SUPABASE.key, Authorization: 'Bearer ' + a.access_token } }); } catch { } } },
   async setPassword(password) { await this.fresh(); await this.call('/auth/v1/user', { method: 'PUT', body: { password } }); },
   async checkPassword(email, password) { try { await this.signIn(email, password); return true; } catch { return false; } },
+  // Recuperação da palavra-passe (o email sai pelo servidor de email configurado no Supabase)
+  async recover(email) { const back = location.origin + location.pathname; await this.call('/auth/v1/recover?redirect_to=' + encodeURIComponent(back), { method: 'POST', body: { email }, bearer: false }); },
+  async verifyRecovery(email, token) { return (await this.call('/auth/v1/verify', { method: 'POST', body: { type: 'recovery', email, token }, bearer: false })).json(); },
+  async setPasswordWith(access, password) {
+    const r = await fetch(SUPABASE.url + '/auth/v1/user', { method: 'PUT', headers: { apikey: SUPABASE.key, Authorization: 'Bearer ' + access, 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw { status: r.status, code: j.error_code || '', msg: j.msg || j.message || 'Erro' }; }
+    try { await fetch(SUPABASE.url + '/auth/v1/logout?scope=global', { method: 'POST', headers: { apikey: SUPABASE.key, Authorization: 'Bearer ' + access } }); } catch { }
+  },
+  // Link do email de recuperação: o Supabase volta para o site com a sessão no endereço (#access_token=…&type=recovery)
+  readRecoveryLink() {
+    const hsh = location.hash.slice(1); if (!/(^|&)(access_token|error_code)=/.test(hsh)) return false;
+    const q = new URLSearchParams(hsh); history.replaceState(null, '', location.pathname + '#recuperar');
+    if (q.get('error_code')) { S.rec = { step: 'email', email: '' }; setTimeout(() => toast(q.get('error_code') === 'otp_expired' ? 'O link do email expirou. Pede um código novo.' : 'O link do email não é válido. Pede um código novo.', 'err'), 800); return true; }
+    if (q.get('type') === 'recovery') { S.rec = { step: 'link', email: '', access: q.get('access_token') }; return true; }
+    return false;
+  },
   sig: (r) => JSON.stringify([r.data, r.public, r.members]),
   async pull() {
     await this.flush(); await this.fresh();
@@ -3109,8 +3125,11 @@ function vRecover(u) {
   const R = S.rec; let body;
   if (R.step === 'email') body = `<h1 class="auth-title">Recuperar <span class="it">acesso.</span></h1><p class="muted mt8">Indica o email da tua conta. Enviamos-te um código para definires uma nova palavra-passe.</p>
     <form data-f="recover" class="mt24" novalidate><label class="field"><span>Email</span><div class="input-ic">${ic('mail')}<input class="input" name="email" type="email" autocomplete="email" value="${esc(R.email)}" required></div></label><span class="ferr" data-err="form"></span><button class="btn btn-lime btn-block" type="submit">Enviar código ${ic('send')}</button></form>`;
-  else if (R.step === 'codigo') body = `<h1 class="auth-title">Nova <span class="it">palavra-passe.</span></h1><p class="muted mt8">Se existir uma conta com <b style="color:var(--text)">${esc(R.email)}</b>, enviámos um código válido durante 15 minutos.</p>
-    <form data-f="reset" class="mt24" novalidate><label class="field"><span>Código</span><input class="input otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"></label>
+  else if (R.step === 'link') body = `<h1 class="auth-title">Nova <span class="it">palavra-passe.</span></h1><p class="muted mt8">Escolhe a tua nova palavra-passe.</p>
+    <form data-f="reset" class="mt24" novalidate>${pwField('password', 'Nova palavra-passe', 'new-password', 'data-in="pw-strength"')}<div class="pw-meter"><i></i><i></i><i></i><i></i></div>
+      ${pwField('password2', 'Repetir palavra-passe', 'new-password')}<span class="ferr" data-err="form"></span><button class="btn btn-lime btn-block" type="submit">${ic('key')} Guardar nova palavra-passe</button></form>`;
+  else if (R.step === 'codigo') body = `<h1 class="auth-title">Nova <span class="it">palavra-passe.</span></h1><p class="muted mt8">${Cloud.on ? `Se existir uma conta com <b style="color:var(--text)">${esc(R.email)}</b>, enviámos um email com um código. Pode demorar um ou dois minutos; vê também a pasta de Spam. Também podes carregar no link do email.` : `Se existir uma conta com <b style="color:var(--text)">${esc(R.email)}</b>, enviámos um código válido durante 15 minutos.`}</p>
+    <form data-f="reset" class="mt24" novalidate><label class="field"><span>Código</span><input class="input otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="${Cloud.on ? 10 : 6}" placeholder="••••••"></label>
       ${pwField('password', 'Nova palavra-passe', 'new-password', 'data-in="pw-strength"')}<div class="pw-meter"><i></i><i></i><i></i><i></i></div>
       ${pwField('password2', 'Repetir palavra-passe', 'new-password')}<span class="ferr" data-err="form"></span><button class="btn btn-lime btn-block" type="submit">${ic('key')} Guardar nova palavra-passe</button></form>
     <button class="small muted mt16" data-a="rec-restart">Usar outro email</button>${testModeBox(R.email)}`;
@@ -5169,7 +5188,12 @@ Object.assign(FORMS, {
   },
   async recover(f) {
     const email = val(f, 'email').toLowerCase(); if (!EMAIL_RE.test(email)) return showErrors(f, { email: 'Indica um email válido.' });
-    if (Cloud.on) return showErrors(f, { form: 'Para repor a palavra-passe, fala com a equipa CoachUp: a administração pode ajudar-te a recuperar o acesso.' });
+    if (Cloud.on) {
+      if (!rateLimit('rec:' + email, 3, 15)) return showErrors(f, { form: 'Pediste demasiados códigos. Tenta novamente dentro de 15 minutos.' });
+      try { await Cloud.recover(email); }
+      catch (e) { return showErrors(f, { form: /rate|limit/i.test(e.code + e.msg) || e.status === 429 ? 'Já pedimos um código há pouco. Espera um minuto e tenta outra vez.' : 'Não foi possível enviar o email agora. Tenta novamente dentro de alguns minutos.' }); }
+      logEvent('security', 'auth', `Pedido de recuperação de palavra-passe (${email})`); S.rec = { step: 'codigo', email }; return render();
+    }
     if (!emailReady()) return showErrors(f, { form: 'O envio de emails ainda não está ligado, por isso não conseguimos mandar o código. Fala com a equipa CoachUp para repor o acesso.' });
     if (!rateLimit('rec:' + email, 3, 15)) return showErrors(f, { form: 'Pediste demasiados códigos. Tenta novamente dentro de 15 minutos.' });
     const u = Repo.find('users', (x) => x.email === email);
@@ -5179,9 +5203,17 @@ Object.assign(FORMS, {
     S.rec = { step: 'codigo', email }; render();
   },
   async reset(f) {
-    const R = S.rec; const code = val(f, 'code').replace(/\D/g, ''); const pw = f.elements.password.value; const e = {};
+    const R = S.rec; const code = f.elements.code ? val(f, 'code').replace(/\D/g, '') : ''; const pw = f.elements.password.value; const e = {};
     const pe = Auth.validatePassword(pw); if (pe) e.password = pe; else if (pw !== f.elements.password2.value) e.password2 = 'As palavras-passe não coincidem.';
-    if (code.length !== 6) e.code = 'O código tem 6 dígitos.'; if (!showErrors(f, e)) return;
+    if (R.step !== 'link' && (Cloud.on ? (code.length < 6 || code.length > 10) : code.length !== 6)) e.code = 'Escreve o código que recebeste no email.'; if (!showErrors(f, e)) return;
+    if (Cloud.on) {
+      let access = R.access;
+      if (R.step !== 'link') { try { access = (await Cloud.verifyRecovery(R.email, code)).access_token; } catch (er) { return showErrors(f, { form: er.status === 429 ? 'Demasiadas tentativas. Espera um pouco.' : 'Código incorreto ou expirado. Confirma o código ou pede um novo.' }); } }
+      try { await Cloud.setPasswordWith(access, pw); }
+      catch (er) { return showErrors(f, { form: /same_password/i.test(er.code) ? 'A nova palavra-passe tem de ser diferente da anterior.' : /weak/i.test(er.code) ? 'A palavra-passe é demasiado fraca.' : 'Não foi possível guardar. Pede um código novo e tenta outra vez.' }); }
+      logEvent('security', 'auth', 'Palavra-passe redefinida por email'); DB.session = null; Cloud.saveAuth(null); Repo.save();
+      S.rec = { step: 'feito', email: '' }; return render();
+    }
     const u = Repo.find('users', (x) => x.email === R.email);
     const err = u ? await checkCode(u, 'reset', code) : 'Código incorreto.'; if (err) return showErrors(f, { form: err });
     u.salt = uid('s'); u.passHash = await hashPassword(pw, u.salt); u.emailVerified = true; u.passwordChangedAt = nowISO();
@@ -5496,6 +5528,7 @@ async function boot() {
   app().innerHTML = `<div style="min-height:100vh;display:grid;place-items:center">${logo()}</div>`;
   if (!Repo.load() || !DB.users || (DB.version || 1) > SCHEMA) await seed();
   TABLES.forEach((t) => (DB[t] ||= [])); migrate();
+  if (Cloud.enabled()) Cloud.readRecoveryLink();
   if (await Cloud.start()) { TABLES.forEach((t) => (DB[t] ||= [])); migrate(); } else await ensureTestAccounts();
   purgeDemo();
   document.addEventListener('click', (ev) => {

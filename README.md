@@ -45,6 +45,9 @@ Para preparar o projeto (uma vez):
 2. **Authentication → Sign In / Providers → Email**: desligar **Confirm email** (o servidor de email do Supabase
    só envia para membros da equipa; sem isto, as contas novas ficam à espera de confirmação).
 3. Entrar uma vez no site da administração com a conta do grupo: a conta online é criada nesse momento.
+4. **Recuperar palavra-passe:** em Authentication → Emails → SMTP Settings, ligar um servidor de email (ex.: Gmail com
+   palavra-passe de app). Em Authentication → URL Configuration, pôr o endereço do site em *Site URL* e em *Redirect URLs*.
+   No modelo «Reset Password», incluir `{{ .Token }}` para o email levar o código.
 
 Como funciona: cada registo é uma linha da tabela `app_rows`, com regras de segurança (RLS) por linha:
 perfis e serviços são públicos; email, saúde, preferências, documentos, marcações, mensagens e notificações
