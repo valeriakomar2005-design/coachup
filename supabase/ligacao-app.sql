@@ -1,5 +1,5 @@
 -- =====================================================================
--- CoachUp · ligação da aplicação ao Supabase
+-- CoachUp · ligação da aplicação ao Supabase (instalado no projeto pkbrquwuxwdaowhxurgw)
 -- Corre este ficheiro uma vez no SQL Editor (New query → colar → Run).
 -- Pode ser corrido mais do que uma vez: não apaga dados.
 --
@@ -25,37 +25,39 @@ create table if not exists public.app_rows (
 create index if not exists app_rows_members_idx on public.app_rows using gin (members);
 alter table public.app_rows enable row level security;
 
+create schema if not exists app_private;
+grant usage on schema app_private to anon, authenticated;
+
 -- Contas de administração do grupo (podem criar a sua conta de administração).
-create or replace function public.app_owner_emails() returns text[]
-language sql immutable as $$ select array['varimahe@umaia.pt']::text[] $$;
+create or replace function app_private.owner_emails() returns text[]
+language sql immutable set search_path = '' as $$ select array['varimahe@umaia.pt']::text[] $$;
 
 -- Quem é administração: conta ativa com o campo "staff" preenchido.
--- security definer: lê a tabela sem passar pelas regras (evita recursão).
-create or replace function public.app_is_staff() returns boolean
-language sql stable security definer set search_path = public as $$
+create or replace function app_private.is_staff() returns boolean
+language sql stable security definer set search_path = '' as $$
   select exists (
     select 1 from public.app_rows
-    where tbl = 'users' and id = auth.uid()::text
+    where tbl = 'users' and id = (select auth.uid())::text
       and coalesce(data->>'staff', '') not in ('', 'null')
       and coalesce(data->>'status', 'ativo') = 'ativo');
 $$;
+revoke all on function app_private.is_staff() from public;
+grant execute on function app_private.is_staff() to anon, authenticated;
 
 -- Ninguém se pode promover a administrador, reativar a própria conta suspensa
--- ou dar a si próprio o selo de verificado. Só se aplica a pedidos da aplicação
--- (anon/authenticated); no SQL Editor o dono do projeto pode mudar tudo.
-create or replace function public.app_guard() returns trigger
-language plpgsql security definer set search_path = public as $$
+-- ou dar a si próprio o selo de verificado (só para pedidos da aplicação).
+create or replace function app_private.guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
 declare
   owner_ok boolean;
 begin
   new.updated_at := now();
-  -- (security definer: current_user é o dono da função; o papel de quem fez o pedido está em "role")
-  if coalesce(current_setting('role', true), '') not in ('anon', 'authenticated') or public.app_is_staff() then
+  -- security definer: o papel de quem fez o pedido está em "role"
+  if coalesce(current_setting('role', true), '') not in ('anon', 'authenticated') or app_private.is_staff() then
     return new;
   end if;
-
   if new.tbl = 'users' then
-    select exists (select 1 from auth.users a where a.id::text = new.id and lower(a.email) = any(public.app_owner_emails()))
+    select exists (select 1 from auth.users a where a.id::text = new.id and lower(a.email) = any(app_private.owner_emails()))
       into owner_ok;
     if not owner_ok then
       if tg_op = 'INSERT' then
@@ -84,10 +86,11 @@ begin
   end if;
   return new;
 end $$;
+revoke all on function app_private.guard() from public, anon, authenticated;
 
 drop trigger if exists app_rows_guard on public.app_rows;
 create trigger app_rows_guard before insert or update on public.app_rows
-  for each row execute function public.app_guard();
+  for each row execute function app_private.guard();
 
 -- ---------- Regras de acesso ----------
 drop policy if exists "app: ler" on public.app_rows;
@@ -95,36 +98,19 @@ drop policy if exists "app: criar" on public.app_rows;
 drop policy if exists "app: alterar" on public.app_rows;
 drop policy if exists "app: apagar" on public.app_rows;
 
--- Ler: o que é público, o que é meu (ou partilhado comigo) e, para a administração, tudo.
 create policy "app: ler" on public.app_rows for select
-  using (public or auth.uid()::text = any(members) or public.app_is_staff());
-
--- Criar: só com sessão iniciada, como membro da linha. A conta, o perfil
--- profissional e os dados privados só podem ser os da própria pessoa.
--- Configuração, patrocínios e registo de auditoria: só a administração.
+  using (public or (select auth.uid())::text = any(members) or app_private.is_staff());
 create policy "app: criar" on public.app_rows for insert to authenticated
-  with check (
-    public.app_is_staff()
-    or (tbl = 'profileViews')
-    or (
-      auth.uid()::text = any(members)
-      and tbl not in ('settings', 'sponsors', 'audit')
-      and (tbl not in ('users', 'users_private', 'pros', 'pro_docs') or id = auth.uid()::text)
-    ));
-
+  with check (app_private.is_staff() or tbl = 'profileViews' or (
+    (select auth.uid())::text = any(members) and tbl not in ('settings', 'sponsors', 'audit')
+    and (tbl not in ('users', 'users_private', 'pros', 'pro_docs') or id = (select auth.uid())::text)));
 create policy "app: alterar" on public.app_rows for update to authenticated
-  using (public.app_is_staff() or tbl = 'profileViews' or auth.uid()::text = any(members))
-  with check (
-    public.app_is_staff()
-    or (tbl = 'profileViews')
-    or (
-      auth.uid()::text = any(members)
-      and tbl not in ('settings', 'sponsors', 'audit')
-      and (tbl not in ('users', 'users_private', 'pros', 'pro_docs') or id = auth.uid()::text)
-    ));
-
+  using (app_private.is_staff() or tbl = 'profileViews' or (select auth.uid())::text = any(members))
+  with check (app_private.is_staff() or tbl = 'profileViews' or (
+    (select auth.uid())::text = any(members) and tbl not in ('settings', 'sponsors', 'audit')
+    and (tbl not in ('users', 'users_private', 'pros', 'pro_docs') or id = (select auth.uid())::text)));
 create policy "app: apagar" on public.app_rows for delete to authenticated
-  using (public.app_is_staff() or (auth.uid()::text = any(members) and tbl not in ('settings', 'sponsors', 'audit')));
+  using (app_private.is_staff() or ((select auth.uid())::text = any(members) and tbl not in ('settings', 'sponsors', 'audit')));
 
 grant select on public.app_rows to anon, authenticated;
 grant insert, update, delete on public.app_rows to authenticated;
