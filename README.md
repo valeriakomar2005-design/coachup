@@ -50,8 +50,9 @@ Para preparar o projeto (uma vez):
    No modelo «Reset Password», incluir `{{ .Token }}` para o email levar o código.
 
 Fotografias: ficam como ficheiros no Storage do Supabase, no espaço **fotos** (uma pasta por conta), e as
-tabelas legíveis (contas, profissionais, fotografias, serviços, marcações, avaliações, mensagens, notificações,
-publicações, patrocínios) mostram os dados com colunas no Table Editor — ver `supabase/fotos-e-tabelas.sql`.
+tabelas relacionais (contas, profissionais, fotografias, serviços, marcações, avaliações, conversas, mensagens,
+notificações, favoritos, publicações, comentários, documentos, patrocínios, denúncias) mostram os dados com colunas,
+chaves e ligações no Table Editor e atualizam-se sozinhas — ver `supabase/fotos.sql` e `supabase/tabelas-relacionais.sql`.
 
 Como funciona: cada registo é uma linha da tabela `app_rows`, com regras de segurança (RLS) por linha:
 perfis e serviços são públicos; email, saúde, preferências, documentos, marcações, mensagens e notificações
