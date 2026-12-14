@@ -14,7 +14,17 @@ assert html.count('<script>') >= 1 and flag not in html
 html = html.replace('<script>', flag + '<script>', 1)
 html = re.sub(r'<title>[^<]*</title>', '<title>CoachUp · Administração</title>', html, count=1)
 html = html.replace('<head>', '<head><meta name="robots" content="noindex, nofollow">', 1)
+# o site de administração usa ícones da pasta de cima e um manifesto próprio
+html = re.sub(r'<link rel="canonical"[^>]*>', '', html)
+html = html.replace('href="icons/apple-touch-icon.png"', 'href="../icons/apple-touch-icon.png"')
+html = html.replace('<meta name="apple-mobile-web-app-title" content="CoachUp">', '<meta name="apple-mobile-web-app-title" content="CoachUp Admin">')
 out = root / 'admin' / 'index.html'
+import json
+man = json.loads((root / 'manifest.webmanifest').read_text(encoding='utf-8'))
+man.update(name='CoachUp · Administração', short_name='CoachUp Admin', start_url='./', scope='./',
+           icons=[dict(i, src='../' + i['src']) for i in man['icons']])
+(root / 'admin').mkdir(exist_ok=True)
+(root / 'admin' / 'manifest.webmanifest').write_text(json.dumps(man, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 out.parent.mkdir(exist_ok=True)
 out.write_text(html, encoding='utf-8')
 print('admin/index.html gerado,', len(html) // 1024, 'KB')
