@@ -1560,6 +1560,7 @@ window.addEventListener('unhandledrejection', (e) => logEvent('error', 'frontend
    Enquanto estiverem vazios, a app usa a caixa de teste para não bloquear os registos. */
 const EMAIL_SERVICE = { serviceId: '', templateId: '', publicKey: '' };
 const emailReady = () => !!(EMAIL_SERVICE.serviceId && EMAIL_SERVICE.templateId && EMAIL_SERVICE.publicKey);
+const needsEmail = (u) => emailReady() && !u.emailVerified;
 const isFakeAddress = (to) => /@apresentacao\.coachup\.pt$/i.test(String(to));
 async function sendEmail(to, subject, body, userId = null, p = {}) {
   to = String(to).trim().toLowerCase();
@@ -1599,6 +1600,7 @@ async function checkCode(user, purpose, code) {
   Repo.remove('codes', (x) => x.id === c.id); return null;
 }
 async function sendVerification(u) {
+  if (!emailReady()) return true;
   const code = await issueCode(u, 'verify');
   const first = u.name.split(' ')[0];
   const ok = await sendEmail(u.email, 'Confirma o teu email — CoachUp', `Olá ${first},\n\nO teu código de confirmação é: ${code}\n\nÉ válido durante 24 horas. Se não criaste uma conta na CoachUp, ignora este email.`, u.id,
@@ -1934,7 +1936,7 @@ function leadsFor(pro) {
 }
 function proSuggestions(u, p) {
   const out = []; const g = new Set(p.platformGoals || []); const svcs = servicesOf(u.id);
-  if (!u.emailVerified) out.push(['mail', 'Confirma o teu email', 'Necessário para receber notificações e pedidos.', 'verificar-email']);
+  if (needsEmail(u)) out.push(['mail', 'Confirma o teu email', 'Necessário para receber notificações e pedidos.', 'verificar-email']);
   if (p.verificationStatus === 'sem_documentos') out.push(['badge', 'Envia os teus certificados', 'Perfis verificados mostram o selo e aparecem para clientes que o preferem.', 'editar-perfil']);
   if (p.verificationStatus === 'rejeitado') out.push(['alert', 'Validação rejeitada', p.verificationNote || 'Revê os documentos enviados.', 'editar-perfil']);
   if (!u.avatar) out.push(['image', 'Adiciona uma fotografia de perfil', 'O teu cartão na pesquisa mostra a fotografia.', 'editar-perfil']);
@@ -2189,7 +2191,7 @@ function cookieBanner() {
 function accountBanner(u) {
   if (!u || u.role === 'staff' || ['onboarding', 'verificar-email'].includes(S.route.name)) return '';
   if (!u.onboarding?.completed) { const n = stepsFor(u.role).length; return `<div class="acc-banner"><span class="ic-soft">${ic('sparkle')}</span><div class="grow"><b class="small">Termina o teu ${u.role === 'pro' ? 'perfil profissional' : 'perfil'}</b><div class="xs muted">Etapa ${(u.onboarding.step || 0) + 1} de ${n} · ${u.role === 'pro' ? 'o perfil só fica público no fim' : 'para receberes recomendações à tua medida'}</div><div class="bar mt8"><i style="width:${Math.round(((u.onboarding.step || 0) / n) * 100)}%"></i></div></div><a href="#onboarding" class="btn btn-lime btn-sm">Continuar</a></div>`; }
-  if (!u.emailVerified) return `<div class="acc-banner warn"><span class="ic-soft">${ic('mail')}</span><div class="grow"><b class="small">Confirma o teu email</b><div class="xs muted">${feature('requireVerifiedToBook') && u.role === 'client' ? 'Necessário para enviares pedidos de contratação.' : 'Protege a tua conta e permite recuperar o acesso.'}</div></div><a href="#verificar-email" class="btn btn-ghost btn-sm">Confirmar</a></div>`;
+  if (needsEmail(u)) return `<div class="acc-banner warn"><span class="ic-soft">${ic('mail')}</span><div class="grow"><b class="small">Confirma o teu email</b><div class="xs muted">${feature('requireVerifiedToBook') && u.role === 'client' ? 'Necessário para enviares pedidos de contratação.' : 'Protege a tua conta e permite recuperar o acesso.'}</div></div><a href="#verificar-email" class="btn btn-ghost btn-sm">Confirmar</a></div>`;
   return '';
 }
 /* ---------- landing (onboarding) ---------- */
@@ -2548,7 +2550,7 @@ function vDashPro(u) {
     ${p.welcome ? `<div class="hero-card welcome"><button class="icon-btn" style="position:absolute;top:12px;right:12px;width:34px;height:34px" data-a="dismiss-welcome" aria-label="Fechar">${ic('x')}</button><div class="eyebrow">Perfil criado</div><h2 class="serif mt12" style="font-size:30px;line-height:1.05">Bem-vindo à CoachUp, <span class="it">${esc(u.name.split(' ')[0])}.</span></h2><p class="small muted mt8">O teu perfil já está público. Estes são os passos que faltam para o tornares mais forte:</p>
       <div class="steps-left mt12">${sugg.length ? sugg.slice(0, 5).map(([i, t, d, h]) => `<a href="#${h}" class="list-row"><span class="ic">${ic(i)}</span><div class="grow"><div class="small b">${t}</div><div class="xs muted">${d}</div></div>${ic('chevR')}</a>`).join('') : '<p class="small">Não falta nada — perfil completo! 🎉</p>'}</div></div>` : ''}
     ${!p.welcome && comp.pct < 100 ? `<div class="hero-card row" style="gap:18px;margin-bottom:16px">${ring(comp.pct)}<div class="grow"><div class="b" style="font-size:17px">Completa o teu perfil</div><p class="small muted mt8">Perfis mais completos aparecem mais acima na pesquisa. Falta: ${comp.missing.slice(0, 3).join(', ')}${comp.missing.length > 3 ? '…' : ''}.</p><a href="#editar-perfil" class="btn btn-lime btn-sm mt12">Completar ${ic('arrowR')}</a></div></div>` : ''}
-    <div class="row wrap" style="gap:8px;margin:16px 0"><span class="tag" style="color:${vs[1]}">${ic('badge')} ${vs[0]}</span>${u.emailVerified ? `<span class="tag lime">${ic('mail')} Email confirmado</span>` : `<a href="#verificar-email" class="tag" style="color:var(--amber)">${ic('mail')} Email por confirmar</a>`}${goalTxt.length ? `<span class="tag">${ic('target')} ${esc(goalTxt.slice(0, 2).join(' · '))}</span>` : ''}</div>
+    <div class="row wrap" style="gap:8px;margin:16px 0"><span class="tag" style="color:${vs[1]}">${ic('badge')} ${vs[0]}</span>${u.emailVerified ? `<span class="tag lime">${ic('mail')} Email confirmado</span>` : !emailReady() ? '' : `<a href="#verificar-email" class="tag" style="color:var(--amber)">${ic('mail')} Email por confirmar</a>`}${goalTxt.length ? `<span class="tag">${ic('target')} ${esc(goalTxt.slice(0, 2).join(' · '))}</span>` : ''}</div>
     <div class="dash-grid"><a href="#estatisticas" class="stat"><div class="lb"><span class="ic-circ">${ic('eye')}</span>Visitas (7 dias)</div><div class="v num">${tot7}</div><div class="ft">${trend >= 0 ? '▲' : '▼'} ${Math.abs(trend)}% vs semana anterior</div></a>
       <a href="#pedidos" class="stat"><div class="lb"><span class="ic-circ">${ic('calendar')}</span>Pedidos pendentes</div><div class="v num">${pend.length}</div><div class="ft">${conv}% de aceitação</div></a>
       <a href="#avaliacoes" class="stat"><div class="lb"><span class="ic-circ">${ic('star')}</span>Avaliação</div><div class="v num">${r.n ? r.avg.toFixed(1) : '—'}<small>/5</small></div><div class="ft">${plural(r.n, 'avaliação', 'avaliações')}</div></a>
@@ -2807,7 +2809,7 @@ function vMyPosts(u) {
 function vSettings(u) {
   if (!u) return needLogin();
   return { html: pageHead('Configu<span class="it">rações</span>', 'Conta, segurança e privacidade.', '', u.role === 'staff' ? '' : 'painel')
-    + `<div class="card"><b>Email da conta</b><div class="row between mt12"><span class="small">${esc(u.email)}</span>${u.emailVerified ? `<span class="tag lime">${ic('check')}Confirmado</span>` : `<a href="#verificar-email" class="tag" style="color:var(--amber)">Por confirmar →</a>`}</div>
+    + `<div class="card"><b>Email da conta</b><div class="row between mt12"><span class="small">${esc(u.email)}</span>${u.emailVerified ? `<span class="tag lime">${ic('check')}Confirmado</span>` : !emailReady() ? '' : `<a href="#verificar-email" class="tag" style="color:var(--amber)">Por confirmar →</a>`}</div>
       <form data-f="set-email" class="mt16" novalidate><label class="field"><span>Novo email</span><input class="input" name="email" type="email" autocomplete="email"></label>${pwField('password', 'Palavra-passe atual', 'current-password')}<span class="ferr" data-err="form"></span><button class="btn btn-ghost btn-sm" type="submit">Alterar email</button><p class="xs dim mt8">Vais ter de confirmar o novo endereço.</p></form></div>
     ${u.role !== 'staff' ? `<div class="card mt16"><b>Como te identificas?</b><p class="xs muted mt8">Opcional. ${u.role === 'pro' ? 'Usado apenas para o filtro “Apenas PTs mulheres”.' : 'Define se entras na experiência CoachUp Women. Não é mostrado publicamente.'}</p><div class="gender-pick mt12">${[['mulher', 'Mulher'], ['homem', 'Homem'], ['nr', 'Prefiro não indicar']].map(([k, l]) => `<button class="${(u.gender || 'nr') === k ? 'on' : ''}" data-a="set-gender" data-v="${k}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="card mt16"><b>Palavra-passe</b><form data-f="set-password" class="mt12" novalidate>${pwField('current', 'Atual', 'current-password')}${pwField('next', 'Nova', 'new-password', 'data-in="pw-strength"')}<div class="pw-meter"><i></i><i></i><i></i><i></i></div><span class="ferr" data-err="form"></span><button class="btn btn-ghost btn-sm mt12" type="submit">${ic('key')} Alterar palavra-passe</button></form></div>
@@ -2833,8 +2835,9 @@ function authVisual(title, sub, img = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
     <div class="av-stats"><div><b>${pros.length}</b><span>Profissionais</span></div><div><b>${cities}</b><span>Cidades</span></div><div><b>${ver}</b><span>Com selo verificado</span></div></div></div></div></aside>`;
 }
 const pwField = (name, label, ac, extra = '') => `<label class="field"><span>${label}</span><div class="input-ic pw-wrap">${ic('lock')}<input class="input" name="${name}" type="password" autocomplete="${ac}" maxlength="128" ${extra}><button type="button" class="pw-eye" data-a="pw-eye" aria-label="Mostrar palavra-passe">${ic('eye')}</button></div></label>`;
-const testModeBox = (email, label = 'Ver o email de teste') => emailReady() ? `<div class="test-box"><div class="row top"><span class="ic-soft" style="flex:0 0 40px">${ic('mail')}</span><div><b>Vê o teu email</b><p class="xs muted mt8">Enviámos o código para <b>${esc(email)}</b>. Pode demorar um ou dois minutos. Se não o encontrares, vê também a pasta de Spam ou Promoções.</p></div></div></div>` : `<div class="test-box"><div class="row top"><span class="ic-soft" style="flex:0 0 40px">${ic('inbox')}</span><div><b>Modo de teste</b><p class="xs muted mt8">Ainda não está ligado um serviço de envio de email. Nesta versão, o email fica numa caixa de teste. Em produção, o código chega apenas à caixa de correio do utilizador.</p><button type="button" class="btn btn-ghost btn-xs mt8" data-a="inbox" data-email="${esc(email)}">${ic('mail')} ${label}</button></div></div></div>`;
-const regSteps = (cur) => `<div class="reg-steps">${['Tipo de conta', 'Dados de acesso', 'Confirmar email', 'Perfil'].map((l, i) => `<div class="${i < cur ? 'done' : i === cur ? 'on' : ''}"><i>${i < cur ? ic('check') : i + 1}</i><span>${l}</span></div>`).join('')}</div>`;
+const testModeBox = (email) => emailReady() ? `<div class="test-box"><div class="row top"><span class="ic-soft" style="flex:0 0 40px">${ic('mail')}</span><div><b>Vê o teu email</b><p class="xs muted mt8">Enviámos o código para <b>${esc(email)}</b>. Pode demorar um ou dois minutos. Se não o encontrares, vê também a pasta de Spam ou Promoções.</p></div></div></div>` : '';
+const regSteps = (c0) => regStepsAt(emailReady() || c0 < 2 ? c0 : c0 - 1);
+const regStepsAt = (cur) => `<div class="reg-steps">${(emailReady() ? ['Tipo de conta', 'Dados de acesso', 'Confirmar email', 'Perfil'] : ['Tipo de conta', 'Dados de acesso', 'Perfil']).map((l, i) => `<div class="${i < cur ? 'done' : i === cur ? 'on' : ''}"><i>${i < cur ? ic('check') : i + 1}</i><span>${l}</span></div>`).join('')}</div>`;
 
 function vLogin(u) {
   if (u) { setTimeout(() => go(landingFor(u)), 0); return { bare: true, html: '' }; }
@@ -2890,6 +2893,7 @@ function vRegister(u) {
 function vVerify(u) {
   if (!u) return needLogin('Confirmar email', 'Entra na tua conta para confirmares o email.');
   const next = u.onboarding?.completed ? 'painel' : 'onboarding';
+  if (!emailReady()) { setTimeout(() => go(u.role === 'staff' ? 'developer' : next), 0); return { bare: true, html: '' }; }
   if (u.emailVerified) return { bare: true, html: `<div class="auth-split">${authVisual('Tudo <i>certo.</i>', 'O teu email está confirmado.')}<main class="auth-panel"><div class="auth-form view">${u.onboarding?.completed ? '' : regSteps(3)}<div class="ic-soft" style="width:64px;height:64px;border-radius:20px">${ic('check')}</div><h1 class="auth-title mt16">Email <span class="it">confirmado.</span></h1><p class="muted mt8">${esc(u.email)}</p><a href="#${next}" class="btn btn-lime btn-block mt24">Continuar ${ic('arrowR')}</a></div></main></div>` };
   return { bare: true, html: `<div class="auth-split">${authVisual('Só falta<br><i>confirmar.</i>', 'Confirmar o email protege a tua conta e permite recuperar o acesso.')}
     <main class="auth-panel view"><div class="auth-form"><div class="auth-mobile-head">${logo()}</div>${u.onboarding?.completed ? '' : regSteps(2)}
@@ -2941,7 +2945,7 @@ const obTags = (f, ph) => `<div class="tags">${(D()[f] || []).map((t, i) => `<sp
 const obSwitch = (f, label, desc = '') => `<label class="sw-row"><div><b class="small">${label}</b>${desc ? `<div class="xs muted">${desc}</div>` : ''}</div><input type="checkbox" class="switch" data-ob="${f}" ${D()[f] ? 'checked' : ''}></label>`;
 const yesNo = [['sim', 'Sim'], ['nao', 'Não']];
 const cityOptions = (f) => `<select class="select ${S.ob.errors?.[f] ? 'err' : ''}" data-ob="${f}"><option value="">Seleciona…</option>${CITIES.map((c) => `<option ${obVal(f) === c ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
-const meBadge = (u) => `<div class="inset row between"><div class="row">${ic('mail')}<span class="small">${esc(u.email)}</span></div>${u.emailVerified ? '<span class="tag lime">' + ic('check') + 'Confirmado</span>' : '<a href="#verificar-email" class="tag" style="color:var(--amber)">Por confirmar →</a>'}</div>`;
+const meBadge = (u) => `<div class="inset row between"><div class="row">${ic('mail')}<span class="small">${esc(u.email)}</span></div>${u.emailVerified ? '<span class="tag lime">' + ic('check') + 'Confirmado</span>' : !emailReady() ? '' : '<a href="#verificar-email" class="tag" style="color:var(--amber)">Por confirmar →</a>'}</div>`;
 function photoPick(u, kind) {
   const p = proByUser(u.id);
   if (kind === 'avatar') return `<div class="row">${avatar(u, 'av-xl')}<div class="stack" style="flex:1"><label class="btn btn-ghost btn-sm" style="cursor:pointer;align-self:flex-start">${ic('upload')} ${u.avatar ? 'Alterar' : 'Carregar'} fotografia<input type="file" accept="image/*" data-up="avatar" hidden></label><span class="xs dim">Opcional. Pode aparecer na página inicial, na tua área; escolhes isso no passo Especialidades.</span></div></div>`;
@@ -3490,7 +3494,7 @@ function requirePerm(perm) {
   touchSudo(); return u;
 }
 const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
-const statusTag = (u) => u.status !== 'ativo' ? '<span class="tag" style="color:var(--red)">Suspensa</span>' : !u.emailVerified ? '<span class="tag" style="color:var(--amber)">Email por confirmar</span>' : !u.onboarding?.completed ? '<span class="tag" style="color:var(--amber)">Registo incompleto</span>' : '<span class="tag lime">Ativa</span>';
+const statusTag = (u) => u.status !== 'ativo' ? '<span class="tag" style="color:var(--red)">Suspensa</span>' : needsEmail(u) ? '<span class="tag" style="color:var(--amber)">Email por confirmar</span>' : !u.onboarding?.completed ? '<span class="tag" style="color:var(--amber)">Registo incompleto</span>' : '<span class="tag lime">Ativa</span>';
 const roleTag = (u) => `<span class="tag">${u.staff ? STAFF_LABEL[u.staff] : u.role === 'pro' ? 'Profissional' : u.role === 'client' ? 'Cliente' : 'Equipa'}</span>`;
 const VSTAT = { pendente: ['A validar', 'var(--amber)'], verificado: ['Verificado', 'var(--lime)'], rejeitado: ['Rejeitado', 'var(--red)'], sem_documentos: ['Sem documentos', 'var(--muted)'] };
 
@@ -3511,7 +3515,7 @@ function vDeveloper(u, route) {
     if (!S.deniedLogged) { logEvent('security', 'admin', `Acesso negado a #${name}`, u.id); S.deniedLogged = true; }
     return { bare: true, html: admGate(ic('ban'), 'Sem acesso', 'Esta área é exclusiva da equipa da plataforma. A tentativa de acesso foi registada.', ADMIN_SITE ? `<a href="../index.html" class="btn btn-lime">Ir para o site CoachUp</a>` : `<a href="#feed" class="btn btn-lime">Voltar à plataforma</a>`) };
   }
-  if (!u.emailVerified) return { bare: true, html: admGate(ic('mail'), 'Confirma o teu email', 'Por segurança, as contas de administração têm de ter o email confirmado.', `<a href="#verificar-email" class="btn btn-lime">Confirmar email</a>`) };
+  if (needsEmail(u)) return { bare: true, html: admGate(ic('mail'), 'Confirma o teu email', 'Por segurança, as contas de administração têm de ter o email confirmado.', `<a href="#verificar-email" class="btn btn-lime">Confirmar email</a>`) };
   if (!sudoOk()) return { bare: true, html: admGate(ic('key'), 'Confirma a tua identidade', `Introduz a palavra-passe da conta <b>${esc(u.email)}</b> para entrar na área de administração. A sessão administrativa expira após 15 minutos sem atividade.`, `<form data-f="sudo" class="mt16" novalidate style="width:100%">${pwField('password', 'Palavra-passe', 'current-password')}<span class="ferr" data-err="form"></span><button class="btn btn-lime btn-block" type="submit">${ic('shield')} Continuar</button></form><button type="button" class="btn btn-ghost btn-block mt8" data-a="logout">Não é esta a conta? Terminar sessão</button>`) };
   const sec = ADM_SECTIONS.find((s) => s[0] === name) || ADM_SECTIONS[0];
   if (!can(u, sec[3])) return { bare: true, html: admShell(u, name, emptyState('lock', 'Sem permissão', `O teu perfil (${STAFF_LABEL[u.staff]}) não tem acesso a esta secção.`)) };
@@ -3560,7 +3564,7 @@ function admDashboard() {
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
   return `${pageHead('Dashboard <span class="it">administrativo</span>', `Dados reais desta instalação · atualizado ${fmtTime(nowISO())}`)}
     ${presCard()}${evalGuide()}
-    ${(() => { const t = [['badge', 'Profissionais a validar', DB.pros.filter((p) => p.verificationStatus === 'pendente').length, 'developer-profissionais', 'proTab', 'pendente'], ['handshake', 'Profissionais sem compatibilidade', DB.pros.filter((p) => !compatOf(p)).length, 'developer-profissionais', 'proTab', 'sem_compat'], ['clock', 'Pedidos sem resposta há mais de 24 h', DB.bookings.filter(bkLate).length, 'developer-marcacoes', 'bkTab', 'atraso'], ['flag', 'Denúncias abertas', DB.reports.filter((r) => r.status === 'aberta').length, 'developer-conteudos', 'contentTab', 'denuncias'], ['mail', 'Emails por confirmar', DB.users.filter((u) => !u.staff && !u.emailVerified).length, 'developer-utilizadores', 'status', 'email']].filter((x) => x[2] > 0); return `<div class="card" style="margin-bottom:16px"><div class="row between"><b>${ic('list')} A tratar agora</b><span class="xs muted">${t.length ? t.reduce((s, x) => s + x[2], 0) + ' pendentes' : 'Tudo em dia'}</span></div>${t.length ? t.map(([i, l, n, r, k, v]) => `<button class="list-row" style="width:100%;text-align:left" data-a="adm-go" data-r="${r}" data-k="${k}" data-v="${v}"><span class="ic">${ic(i)}</span><span class="grow small b">${l}</span><span class="tag" style="color:var(--amber)">${n}</span>${ic('chevR')}</button>`).join('') : `<p class="small muted mt8">${ic('check')} Não há validações, denúncias nem contas por tratar.</p>`}</div>`; })()}
+    ${(() => { const t = [['badge', 'Profissionais a validar', DB.pros.filter((p) => p.verificationStatus === 'pendente').length, 'developer-profissionais', 'proTab', 'pendente'], ['handshake', 'Profissionais sem compatibilidade', DB.pros.filter((p) => !compatOf(p)).length, 'developer-profissionais', 'proTab', 'sem_compat'], ['clock', 'Pedidos sem resposta há mais de 24 h', DB.bookings.filter(bkLate).length, 'developer-marcacoes', 'bkTab', 'atraso'], ['flag', 'Denúncias abertas', DB.reports.filter((r) => r.status === 'aberta').length, 'developer-conteudos', 'contentTab', 'denuncias'], ['mail', 'Emails por confirmar', DB.users.filter((u) => !u.staff && needsEmail(u)).length, 'developer-utilizadores', 'status', 'email']].filter((x) => x[2] > 0); return `<div class="card" style="margin-bottom:16px"><div class="row between"><b>${ic('list')} A tratar agora</b><span class="xs muted">${t.length ? t.reduce((s, x) => s + x[2], 0) + ' pendentes' : 'Tudo em dia'}</span></div>${t.length ? t.map(([i, l, n, r, k, v]) => `<button class="list-row" style="width:100%;text-align:left" data-a="adm-go" data-r="${r}" data-k="${k}" data-v="${v}"><span class="ic">${ic(i)}</span><span class="grow small b">${l}</span><span class="tag" style="color:var(--amber)">${n}</span>${ic('chevR')}</button>`).join('') : `<p class="small muted mt8">${ic('check')} Não há validações, denúncias nem contas por tratar.</p>`}</div>`; })()}
     <div class="kpis">${k.map(([i, l, n]) => `<div class="stat"><div class="lb"><span class="ic-circ">${ic(i)}</span>${l}</div><div class="v num">${n}</div></div>`).join('')}</div>
     <div class="grid-auto mt16" style="gap:16px"><div class="card"><div class="b">Novas contas</div><div class="xs muted">Últimos 14 dias</div>${barChart(perDay(us, 'createdAt'), 'Novas contas por dia')}</div>
       <div class="card"><div class="b">Pedidos de contratação</div><div class="xs muted">Últimos 14 dias</div>${barChart(perDay(DB.bookings, 'createdAt'), 'Pedidos por dia')}</div>
@@ -3726,7 +3730,7 @@ function admUsers(me) {
   let list = DB.users.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   if (A.tab === 'clientes') list = list.filter((u) => u.role === 'client'); if (A.tab === 'profissionais') list = list.filter((u) => u.role === 'pro'); if (A.tab === 'equipa') list = list.filter((u) => u.staff);
   if (qv) list = list.filter((u) => (u.name + ' ' + u.email + ' ' + (u.fullName || '')).toLowerCase().includes(qv));
-  const sf = { ativos: (u) => u.status === 'ativo', suspensos: (u) => u.status !== 'ativo', email: (u) => !u.emailVerified, incompleto: (u) => !u.onboarding?.completed }[A.status]; if (sf) list = list.filter(sf);
+  const sf = { ativos: (u) => u.status === 'ativo', suspensos: (u) => u.status !== 'ativo', email: (u) => needsEmail(u), incompleto: (u) => !u.onboarding?.completed }[A.status]; if (sf) list = list.filter(sf);
   return `${pageHead('Gestão de <span class="it">utilizadores</span>', `${DB.users.length} contas`)}
     <div class="seg" style="margin-bottom:12px">${[['todos', 'Todos'], ['clientes', 'Clientes'], ['profissionais', 'Profissionais'], ['equipa', 'Equipa']].map(([k, l]) => `<button class="${A.tab === k ? 'on' : ''}" data-a="adm-set" data-k="tab" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="input-ic">${ic('search')}<input class="input" id="adm-q" data-in="adm-q" value="${esc(A.q)}" placeholder="Pesquisar por nome ou email" autocomplete="off"></div>
@@ -3746,7 +3750,7 @@ function sheetAdmUser() {
   return `<div class="sheet-h"><div class="row">${avatar(u)}<div><h3>${esc(u.name)}</h3><div class="row" style="gap:6px">${roleTag(u)}${statusTag(u)}</div></div></div><button class="icon-btn" data-a="close-sheet">${ic('x')}</button></div>
     <dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
     <div class="row wrap mt16">${can(me, 'users.manage') && !self ? (u.status === 'ativo' ? `<button class="btn btn-danger btn-sm" data-a="adm-suspend" data-id="${u.id}">${ic('ban')} Suspender conta</button>` : `<button class="btn btn-lime btn-sm" data-a="adm-reactivate" data-id="${u.id}">${ic('refresh')} Reativar conta</button>`) : ''}
-      ${can(me, 'users.manage') && !u.emailVerified ? `<button class="btn btn-ghost btn-sm" data-a="adm-resend" data-id="${u.id}">${ic('mail')} Reenviar confirmação</button>` : ''}
+      ${can(me, 'users.manage') && needsEmail(u) ? `<button class="btn btn-ghost btn-sm" data-a="adm-resend" data-id="${u.id}">${ic('mail')} Reenviar confirmação</button>` : ''}
       ${can(me, 'staff') && !self ? (u.staff ? (u.staff === 'admin' && admins <= 1 ? '' : `<button class="btn btn-ghost btn-sm" data-a="adm-staff" data-id="${u.id}" data-v="">${ic('x')} Remover acesso de equipa</button>`) : `<button class="btn btn-ghost btn-sm" data-a="adm-staff" data-id="${u.id}" data-v="developer">${ic('terminal')} Tornar desenvolvedor</button><button class="btn btn-ghost btn-sm" data-a="adm-staff" data-id="${u.id}" data-v="admin">${ic('shield')} Tornar administrador</button>`) : ''}</div>
     ${self ? '<p class="xs dim mt12">Não podes alterar a tua própria conta a partir daqui.</p>' : ''}${!can(me, 'users.manage') ? '<p class="xs dim mt12">O perfil Desenvolvedor só tem acesso de leitura aos utilizadores.</p>' : ''}`;
 }
@@ -3823,7 +3827,7 @@ function admConfig() {
     body = `<div class="card"><div class="row between"><b>Envio de email</b>${emailReady() ? `<span class="soon" style="background:#DCFCE7;color:#166534">${ic('check')} Ligado (EmailJS)</span>` : `<span class="soon">${ic('alert')} Modo de teste</span>`}</div>
     ${emailReady() ? `<p class="small muted mt8">Os códigos de confirmação e de recuperação são enviados para o email que cada pessoa escreve no registo. O código não fica guardado na app.</p>
       <p class="xs dim mt12">${sent} enviados · ${failed} falharam${failed ? ' (vê o registo de eventos)' : ''}. O plano gratuito do EmailJS permite 200 emails por mês.</p>`
-    : `<p class="small muted mt8">O envio real ainda não está ligado. Enquanto não estiver, os códigos aparecem numa caixa de teste no ecrã, para não bloquear os registos.</p>
+    : `<p class="small muted mt8">O envio real ainda não está ligado. Enquanto não estiver, as contas entram sem o passo «Confirmar email» e a recuperação da palavra-passe por email fica indisponível. Não aparece nenhuma caixa de teste.</p>
       <div class="inset small mt12"><b>Para ligar o envio real</b><ol style="padding-left:18px;margin-top:6px"><li>Criar uma conta gratuita em emailjs.com e ligar o Gmail do grupo (Email Services).</li><li>Criar um modelo de email (Email Templates) com «To Email» = {{to_email}}.</li><li>Pôr o Service ID, o Template ID e a Public Key na constante EMAIL_SERVICE do código.</li></ol></div>`}</div>
     <div class="card mt16"><b>Últimos emails</b>${DB.emails.slice(-8).reverse().map((e) => `<div class="list-row"><span class="ic">${ic('mail')}</span><div class="grow"><div class="small b">${esc(e.subject)}</div><div class="xs muted">${esc(e.to)} · ${ago(e.createdAt)} · ${e.mode === 'enviado' ? 'enviado' : e.mode === 'falhou' ? '<span style="color:var(--red,#DC2626)">falhou</span>' : 'caixa de teste'}</div></div></div>`).join('') || '<p class="small muted mt8">Nenhum.</p>'}</div>`; }
   return `${pageHead('Configuração da <span class="it">plataforma</span>', 'As alterações aplicam-se de imediato e ficam no registo de auditoria.')}<div class="chips" style="margin-bottom:16px">${[['especialidades', 'Especialidades'], ['servicos', 'Serviços'], ['categorias', 'Categorias'], ['funcionalidades', 'Funcionalidades'], ['parametros', 'Parâmetros gerais'], ['email', 'Email']].map(([k, l]) => `<button class="chip ${t === k ? 'on' : ''}" data-a="adm-set" data-k="cfgTab" data-v="${k}">${l}</button>`).join('')}</div><div class="card">${body}</div>`;
@@ -4125,11 +4129,11 @@ function sheetBooking(u) {
       <div class="row between small mt8"><span class="muted">Valor</span><b>${consulta ? 'A combinar' : euro(price)}${disc ? ` <span class="tag lime">−${disc}%</span>` : ''}</b></div></div>
     <label class="field mt16"><span>Mensagem para o profissional (opcional)</span><textarea class="textarea" style="min-height:80px" maxlength="600" data-in="bk-notes" placeholder="Objetivos, experiência anterior…">${esc(B.notes || '')}</textarea></label>
     <p class="xs dim">${ic('info')} A contratação só fica confirmada quando o profissional aceitar. O pagamento é combinado diretamente — pagamentos na plataforma: <span class="ni">brevemente</span>.</p>
-    ${feature('requireVerifiedToBook') && !u.emailVerified ? `<div class="inset small mt12">${ic('mail')} Confirma o teu email para enviares pedidos. <a href="#verificar-email" class="lime b" data-a="close-sheet">Confirmar agora</a></div>` : ''}`;
+    ${feature('requireVerifiedToBook') && needsEmail(u) ? `<div class="inset small mt12">${ic('mail')} Confirma o teu email para enviares pedidos. <a href="#verificar-email" class="lime b" data-a="close-sheet">Confirmar agora</a></div>` : ''}`;
   const canNext = (st === 1 && s) || (st === 2 && B.place && (B.place.k !== 'domicilio' || (B.address || '').trim().length > 5) && (B.place.k !== 'outro' || (B.other || '').trim().length > 2)) || (st === 3 && (B.immediate || (B.date && B.time)));
   return `<div class="sheet-h"><div class="row">${avatar(pu, 'av-sm')}<div><h3>Contratar ${esc(pu.name.split(' ')[0])}</h3><div class="xs muted">Passo ${st} de 4 · ${titles[st - 1]}</div></div></div><button class="icon-btn" data-a="close-sheet" aria-label="Fechar">${ic('x')}</button></div>
     <div class="bk-steps">${titles.map((_, i) => `<div class="${i < st ? 'on' : ''}"></div>`).join('')}</div>${body}<span class="ferr" data-err="bk"></span>
-    <div class="row mt16">${st > 1 ? `<button class="btn btn-ghost grow" data-a="bk-step" data-d="-1">${ic('arrowL')} Voltar</button>` : ''}${st < 4 ? `<button class="btn btn-lime grow" data-a="bk-step" data-d="1" ${canNext ? '' : 'disabled'}>Seguinte ${ic('arrowR')}</button>` : `<button class="btn btn-lime grow" data-a="bk-submit" ${!feature('requireVerifiedToBook') || u.emailVerified ? '' : 'disabled'}>${ic('send')} Enviar pedido</button>`}</div>`;
+    <div class="row mt16">${st > 1 ? `<button class="btn btn-ghost grow" data-a="bk-step" data-d="-1">${ic('arrowL')} Voltar</button>` : ''}${st < 4 ? `<button class="btn btn-lime grow" data-a="bk-step" data-d="1" ${canNext ? '' : 'disabled'}>Seguinte ${ic('arrowR')}</button>` : `<button class="btn btn-lime grow" data-a="bk-submit" ${!feature('requireVerifiedToBook') || !needsEmail(u) ? '' : 'disabled'}>${ic('send')} Enviar pedido</button>`}</div>`;
 }
 function placeLabel(B, p) { const k = B.place?.k || ''; if (k.startsWith('gym:')) { const g = p.geo.gyms[+k.slice(4)]; return g ? `${g.name} (${g.label})` : 'Ginásio'; } return { domicilio: 'Ao domicílio', outro: B.other || 'Outro local', online: 'Online' }[k] || '—'; }
 function sheetCounter() {
@@ -4835,7 +4839,7 @@ const A = {
   'bk-mod': (el) => { S.sheet.modality = el.dataset.m; renderSheet(); },
   'bk-submit': () => {
     const u = requireUser('client'); if (!u) return; const B = S.sheet; const s = Repo.get('services', B.serviceId); const p = proByUser(B.proId);
-    if (feature('requireVerifiedToBook') && !u.emailVerified) return toast('Confirma o teu email antes de enviar pedidos.', 'err');
+    if (feature('requireVerifiedToBook') && needsEmail(u)) return toast('Confirma o teu email antes de enviar pedidos.', 'err');
     if (!s || !s.active) return toast('Serviço indisponível.', 'err');
     if (B.immediate) { if (!canImmediate(p, S.d.loc, null)) { toast('Este profissional já não está disponível de imediato. Escolhe outro horário.', 'err'); Object.assign(B, { immediate: false, date: null, time: null, step: 3 }); return renderSheet(); } }
     else if (!bookingSlots(B.proId, B.date).find((x) => x.t === B.time && x.ok)) { toast('Esse horário acabou de ficar ocupado. Escolhe outro.', 'err'); Object.assign(B, { time: null, step: 3 }); return renderSheet(); }
@@ -4952,7 +4956,7 @@ Object.assign(FORMS, {
     if (!checked(f, 'terms')) e.form = 'Tens de aceitar os Termos e a Política de Privacidade.'; else if (!checked(f, 'adult')) e.form = `A plataforma é apenas para maiores de ${param('minAge')} anos.`;
     $('[data-err="gender"]') && ($('[data-err="gender"]').textContent = e.gender || ''); delete e.gender;
     if (!d.gender || !showErrors(f, e)) return;
-    try { await Auth.register(d); S.reg = { step: 'tipo', role: null }; S.ob = null; toast('Conta criada! Enviámos um código para o teu email.'); go('verificar-email'); }
+    try { await Auth.register(d); S.reg = { step: 'tipo', role: null }; S.ob = null; if (emailReady()) { if (!DB.emails.length || DB.emails.at(-1).mode !== 'falhou') toast('Conta criada! Vê o teu email.'); go('verificar-email'); } else { toast('Conta criada!'); go('onboarding'); } }
     catch (err) { showErrors(f, { [err.field || 'form']: err.msg || 'Erro ao criar conta.' }); }
   },
   async verify(f) {
@@ -4964,6 +4968,7 @@ Object.assign(FORMS, {
   },
   async recover(f) {
     const email = val(f, 'email').toLowerCase(); if (!EMAIL_RE.test(email)) return showErrors(f, { email: 'Indica um email válido.' });
+    if (!emailReady()) return showErrors(f, { form: 'O envio de emails ainda não está ligado, por isso não conseguimos mandar o código. Fala com a equipa CoachUp para repor o acesso.' });
     if (!rateLimit('rec:' + email, 3, 15)) return showErrors(f, { form: 'Pediste demasiados códigos. Tenta novamente dentro de 15 minutos.' });
     const u = Repo.find('users', (x) => x.email === email);
     if (u && u.status === 'ativo') { const code = await issueCode(u, 'reset'); const first = u.name.split(' ')[0]; const ok = await sendEmail(email, 'Recuperar palavra-passe — CoachUp', `Olá ${first},\n\nRecebemos um pedido para alterar a tua palavra-passe. O teu código é: ${code}\n\nÉ válido durante 15 minutos. Se não foste tu, ignora este email — a tua palavra-passe não muda.`, u.id,
@@ -4987,7 +4992,7 @@ Object.assign(FORMS, {
     if (d.name.length < 2) e.name = 'Indica o nome.'; if (!EMAIL_RE.test(d.email)) e.email = 'Email inválido.';
     const pe = Auth.validatePassword(d.password, true); if (pe) e.password = pe; else if (d.password !== f.elements.password2.value) e.password2 = 'As palavras-passe não coincidem.';
     if (!checked(f, 'ack')) e.form = 'Confirma que compreendes o nível de acesso.'; if (!showErrors(f, e)) return;
-    try { const u = await Auth.register({ ...d, role: 'staff', staff: 'admin' }); S.sudoUntil = Date.now() + 15 * 60e3; audit(u, 'Configuração inicial: administrador criado', 'user', u.id); logEvent('security', 'admin', 'Primeiro administrador criado na configuração inicial', u.id); toast('Administrador criado. Confirma o email para continuar.'); go('verificar-email'); }
+    try { const u = await Auth.register({ ...d, role: 'staff', staff: 'admin' }); S.sudoUntil = Date.now() + 15 * 60e3; audit(u, 'Configuração inicial: administrador criado', 'user', u.id); logEvent('security', 'admin', 'Primeiro administrador criado na configuração inicial', u.id); if (emailReady()) { toast('Administrador criado. Confirma o email para continuar.'); go('verificar-email'); } else { toast('Administrador criado.'); go('developer'); } }
     catch (err) { showErrors(f, { [err.field || 'form']: err.msg || 'Erro.' }); }
   },
   async sudo(f) {
@@ -5006,7 +5011,7 @@ Object.assign(FORMS, {
     const u = requireUser(); if (!u) return; const email = val(f, 'email').toLowerCase(); const e = {};
     if (!EMAIL_RE.test(email)) e.email = 'Email inválido.'; else if (Repo.find('users', (x) => x.email === email && x.id !== u.id)) e.email = 'Este email já está em uso.';
     if (!e.email && (await hashPassword(f.elements.password.value, u.salt)) !== u.passHash) e.password = 'Palavra-passe incorreta.'; if (!showErrors(f, e)) return;
-    u.email = email; u.emailVerified = false; Repo.save(); logEvent('security', 'auth', 'Email da conta alterado', u.id); await sendVerification(u); toast('Email alterado. Confirma o novo endereço.'); go('verificar-email');
+    u.email = email; u.emailVerified = false; Repo.save(); logEvent('security', 'auth', 'Email da conta alterado', u.id); if (emailReady()) { await sendVerification(u); toast('Email alterado. Confirma o novo endereço.'); go('verificar-email'); } else { toast('Email alterado.'); render(true); }
   },
   async 'set-password'(f) {
     const u = requireUser(); if (!u) return; const e = {}; const pe = Auth.validatePassword(f.elements.next.value, u.role === 'staff');
@@ -5181,7 +5186,7 @@ Object.assign(A, {
   'now-reset': () => { S.sheet.dispatchId = null; renderSheet(); },
   'now-send': () => {
     const u = requireUser('client'); if (!u) return; if (!u.onboarding?.completed) { closeSheet(); return go('onboarding'); }
-    if (feature('requireVerifiedToBook') && !u.emailVerified) return toast('Confirma o teu email antes de enviar pedidos.', 'err');
+    if (feature('requireVerifiedToBook') && needsEmail(u)) return toast('Confirma o teu email antes de enviar pedidos.', 'err');
     const c = nowCandidates(u).slice(0, 3); const t = immediateTime(); if (!c.length || !t) return renderSheet();
     const dp = Repo.insert('dispatches', { id: uid('dp'), clientId: u.id, cat: S.d.cat, zone: S.d.loc.label, createdAt: nowISO(), status: 'aberto', candidates: c.map((x) => x.p.userId) });
     const note = ($('#now-note')?.value || '').trim().slice(0, 200);
