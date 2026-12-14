@@ -1758,6 +1758,17 @@ async function ensureTestAccounts() {
       onboarding: { role: 'staff', completed: true, step: 0, startedAt: now, completedAt: now }, consents: { terms: now, privacy: now, marketing: false, version: '2026-12' }, createdAt: now });
     audit(u, 'Conta de administração da plataforma criada', 'user', u.id); changed = true;
   }
+  // Contas de personal trainer de membros do grupo: existem em qualquer navegador (só o hash da palavra-passe está no código).
+  // São criadas uma vez; depois, o perfil e a palavra-passe que a pessoa mudar ficam como ela os deixar.
+  const GROUP_PROS = [{ email: 'ritambento2005@gmail.com', name: 'Rita Bento', gender: 'mulher', salt: 'grp-8b2a3ec8b587', passHash: 'pbkdf2$c895ddad6cc57659c5a29bf971565c91783c4edbb4d50271c6ac6a6be6002de7' }];
+  GROUP_PROS.forEach((g) => {
+    if (DB.users.some((u) => u.email === g.email)) return;
+    const now = nowISO();
+    const u = Repo.insert('users', { id: uid('u'), role: 'pro', staff: null, name: g.name, email: g.email, salt: g.salt, passHash: g.passHash, city: '', avatar: null, bio: '', goals: [],
+      emailVerified: true, status: 'ativo', prefs: null, discoverable: false, gender: g.gender, genderAt: now, womenOnly: false, groupAccount: true,
+      onboarding: { role: 'pro', step: 0, data: {}, completed: false, startedAt: now }, consents: { terms: now, privacy: now, marketing: false, marketingAt: null, version: '2026-11' }, createdAt: now });
+    Repo.insert('pros', newProProfile(u.id, '')); logEvent('info', 'auth', `Conta de profissional do grupo criada (${g.email})`, u.id); changed = true;
+  });
   const ev = DB.users.find((u) => u.evalAccount); if (ev && ev.name.includes('(')) { ev.name = 'Avaliação Docente'; changed = true; }
   if (changed) Repo.save();
 }
