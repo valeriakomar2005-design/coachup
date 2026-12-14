@@ -1624,7 +1624,8 @@ const Auth = {
       // contas do grupo: na primeira entrada, a conta online é criada com a palavra-passe certa
       const g = GROUP_LOGINS.find((x) => x.email === key);
       if (!g || (await hashPassword(password, g.salt)) !== g.passHash) throw bad();
-      try { const r = await Cloud.signUp(key, password, { name: g.name, role: g.role }); if (!r.session) await Cloud.signIn(key, password); } catch { throw bad(); }
+      let r; try { r = await Cloud.signUp(key, password, { name: g.name, role: g.role }); } catch (e2) { if (/already|exists|registered/i.test((e2?.code || '') + (e2?.msg || ''))) throw bad(); throw cloudAuthError(e2); }
+      if (!r.session) throw { msg: 'A conta foi criada no Supabase, mas está à espera de confirmação por email. Abre o email de confirmação ou desliga «Confirm email» no Supabase e tenta outra vez.' };
       group = g;
     }
     try { await Cloud.pull(); } catch (e) { await Cloud.signOut(); throw cloudAuthError(e); }
