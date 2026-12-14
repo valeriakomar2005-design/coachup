@@ -32,3 +32,23 @@ Os dados de saúde ficam numa tabela à parte: só o próprio cliente os vê, e 
 - **Dados de apresentação:** no painel da administração há um cartão "Dados de apresentação" para carregar 10 profissionais e 19 clientes de exemplo (marcados como "Exemplo", sem fotografias de pessoas nem avaliações) e para os apagar.
 - **Instalar como app:** no iPad/iPhone, Safari → Partilhar → "Adicionar ao ecrã principal". Ícones em `icons/`, manifesto em `manifest.webmanifest` (o da administração em `admin/manifest.webmanifest`, gerado pelo `scripts/build-admin.py`).
 - **Google:** `robots.txt` e `sitemap.xml` apontam para o endereço principal, https://coachup-qnkm.netlify.app. A administração não é indexada.
+
+## Base de dados online (Supabase)
+
+A app está ligada ao projeto Supabase `pkbrquwuxwdaowhxurgw` (constante `SUPABASE` no `index.html`; a chave
+`sb_publishable_…` é pública). Contas, perfis, fotografias, serviços, marcações, mensagens e notificações ficam
+guardados online e aparecem em qualquer aparelho.
+
+Para preparar o projeto (uma vez):
+
+1. **SQL Editor → New query**: colar `supabase/ligacao-app.sql` e carregar em **Run**.
+2. **Authentication → Sign In / Providers → Email**: desligar **Confirm email** (o servidor de email do Supabase
+   só envia para membros da equipa; sem isto, as contas novas ficam à espera de confirmação).
+3. Entrar uma vez no site da administração com a conta do grupo: a conta online é criada nesse momento.
+
+Como funciona: cada registo é uma linha da tabela `app_rows`, com regras de segurança (RLS) por linha:
+perfis e serviços são públicos; email, saúde, preferências, documentos, marcações, mensagens e notificações
+só são vistos pelas pessoas envolvidas e pela administração. Ninguém se pode promover a administrador, reativar
+uma conta suspensa ou dar a si próprio o selo de verificado. As regras foram testadas com 17 cenários.
+
+Sem ligação ao Supabase (por exemplo, na pré-visualização do Claude), a app continua a funcionar só nesse navegador.

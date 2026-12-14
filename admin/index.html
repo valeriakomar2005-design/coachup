@@ -1326,8 +1326,9 @@ let DB = null;
 const Repo = {
   load() { try { DB = JSON.parse(Storage.get(DB_KEY) || 'null'); } catch { DB = null; } return DB; },
   save() {
+    Cloud.schedule();
     try { Storage.set(DB_KEY, JSON.stringify(DB)); return true; }
-    catch (e) { toast('Sem espaço de armazenamento. Usa imagens mais pequenas ou remove publicações antigas.', 'err'); return false; }
+    catch (e) { if (Cloud.on) return true; toast('Sem espaço de armazenamento. Usa imagens mais pequenas ou remove publicações antigas.', 'err'); return false; }
   },
   all: (t) => DB[t],
   find: (t, fn) => DB[t].find(fn),
@@ -1336,6 +1337,155 @@ const Repo = {
   insert(t, row) { DB[t].push(row); this.save(); return row; },
   update(t, id, patch) { const r = this.get(t, id); if (r) { Object.assign(r, patch, { updatedAt: nowISO() }); this.save(); } return r; },
   remove(t, fn) { const n = DB[t].length; DB[t] = DB[t].filter((r) => !fn(r)); if (DB[t].length !== n) this.save(); },
+};
+
+/* ---------- Base de dados online (Supabase) ----------
+   Com SUPABASE.url e SUPABASE.key preenchidos, as contas e os dados ficam guardados online e aparecem em
+   qualquer aparelho. Cada registo é uma linha da tabela app_rows (ver supabase/ligacao-app.sql); as regras
+   de segurança decidem quem vê e altera cada linha. A chave "anon/publishable" é pública: pode estar aqui.
+   Sem ligação (ou se o Supabase não responder), a app continua a funcionar só neste navegador. */
+const SUPABASE = window.__COACHUP_SB || { url: 'https://pkbrquwuxwdaowhxurgw.supabase.co', key: 'sb_publishable_G_VYlRbtU4a1VaqexZvnYg_JdynqRuU' };
+const CLOUD_TABLES = [...new Set([...TABLES, 'reports', 'audit', 'dispatches'])];
+// Contas do grupo: a conta online é criada na primeira vez que a pessoa entra com a palavra-passe certa.
+const GROUP_LOGINS = [
+  { email: 'varimahe@umaia.pt', salt: 'owner-726bd1356963', passHash: 'pbkdf2$f09fa2956a03adb5e94b9ffa1b03e78a1d0ac629260f766a18f429d2aefbd778', role: 'staff', staff: 'admin', name: 'Administração CoachUp', gender: null, extra: { ownerAccount: true } },
+  { email: 'ritambento2005@gmail.com', salt: 'grp-8b2a3ec8b587', passHash: 'pbkdf2$c895ddad6cc57659c5a29bf971565c91783c4edbb4d50271c6ac6a6be6002de7', role: 'pro', staff: null, name: 'Rita Bento', gender: 'mulher', extra: { groupAccount: true } },
+];
+const USER_PUBLIC = ['id', 'role', 'staff', 'name', 'avatar', 'city', 'bio', 'gender', 'status', 'createdAt', 'updatedAt', 'emailVerified', 'discoverable', 'discoverableAt',
+  'presentation', 'groupAccount', 'ownerAccount', 'evalAccount', 'seeded', 'womenOnly', 'zone', 'lastLogin'];
+function splitUser(u) {
+  const pub = {}, priv = {};
+  for (const [k, v] of Object.entries(u)) {
+    if (k === 'salt' || k === 'passHash') continue;
+    if (k === 'onboarding' && v) { const { data, ...o } = v; pub.onboarding = o; priv.onboarding = { data }; continue; }
+    (USER_PUBLIC.includes(k) || (u.discoverable && ['prefs', 'goals', 'age'].includes(k)) ? pub : priv)[k] = v;
+  }
+  return { pub, priv };
+}
+function cloudRows() {
+  const out = []; const add = (tbl, id, data, pub, members) => { if (id == null) return; out.push({ tbl, id: String(id), data, public: pub, members: [...new Set(members.filter(Boolean).map(String))] }); };
+  const conv = new Map(DB.conversations.map((c) => [c.id, c.participants || []]));
+  for (const u of DB.users) {
+    const { pub, priv } = splitUser(u); add('users', u.id, pub, true, [u.id]);
+    add('users_private', u.id, priv, false, [u.id, ...DB.bookings.filter((b) => b.clientId === u.id).map((b) => b.proId)]);
+  }
+  for (const p of DB.pros) { const { documents, ...rest } = p; add('pros', p.id, rest, true, [p.userId]); add('pro_docs', p.id, { documents: documents || [] }, false, [p.userId]); }
+  const rule = {
+    services: (r) => [true, [r.proId]], posts: (r) => [true, [r.authorId]], comments: (r) => [true, [r.userId]], likes: (r) => [true, [r.userId]],
+    saves: (r) => [false, [r.userId]], favorites: (r) => [true, [r.userId]], bookings: (r) => [false, [r.clientId, r.proId]],
+    conversations: (r) => [false, r.participants || []], messages: (r) => [false, [...(conv.get(r.convId) || []), r.senderId]],
+    reviews: (r) => [true, [r.clientId, r.proId]], notifications: (r) => [false, [r.userId, r.by]], profileViews: (r) => [true, [r.proId]],
+    sponsors: () => [true, []], reports: (r) => [false, [r.reporterId]], audit: () => [false, []], dispatches: (r) => [false, [r.clientId, ...(r.candidates || [])]],
+  };
+  for (const [t, f] of Object.entries(rule)) for (const r of DB[t] || []) { const [pub, m] = f(r); add(t, r.id, r, pub, m); }
+  if (DB.settings) add('settings', 'main', DB.settings, true, []);
+  return out;
+}
+const Cloud = {
+  on: false, offline: false, auth: null, synced: new Map(), timer: null, chain: Promise.resolve(), failedOnce: false, K: 'coachup:sb-auth',
+  enabled() { return !!(SUPABASE.url && SUPABASE.key); },
+  loadAuth() { try { this.auth = JSON.parse(localStorage.getItem(this.K) || 'null'); } catch { this.auth = null; } },
+  saveAuth(a) { this.auth = a; try { a ? localStorage.setItem(this.K, JSON.stringify(a)) : localStorage.removeItem(this.K); } catch { } },
+  async call(path, { method = 'GET', body, headers = {}, bearer = true } = {}) {
+    const h = { apikey: SUPABASE.key, ...headers }; if (body !== undefined) h['Content-Type'] = 'application/json';
+    if (bearer && this.auth?.access_token) h.Authorization = 'Bearer ' + this.auth.access_token;
+    const r = await fetch(SUPABASE.url + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw { status: r.status, code: j.error_code || j.code || j.error || '', msg: j.msg || j.message || j.error_description || `Erro ${r.status}` }; }
+    return r;
+  },
+  keep(j) { if (j?.access_token) this.saveAuth({ access_token: j.access_token, refresh_token: j.refresh_token, expires_at: j.expires_at || Math.floor(Date.now() / 1000) + (j.expires_in || 3600), userId: j.user?.id, email: j.user?.email }); return j; },
+  async fresh() {
+    if (!this.auth || this.auth.expires_at * 1000 - Date.now() > 90e3) return;
+    try { this.keep(await (await this.call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: this.auth.refresh_token }, bearer: false })).json()); }
+    catch (e) { if (e.status >= 400 && e.status < 500) this.saveAuth(null); }
+  },
+  async signIn(email, password) { return this.keep(await (await this.call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password }, bearer: false })).json()); },
+  async signUp(email, password, data, adopt = true) {
+    const j = await (await this.call('/auth/v1/signup', { method: 'POST', body: { email, password, data }, bearer: false })).json();
+    if (adopt && j.access_token) this.keep(j);
+    return { user: j.user || (j.id ? j : null), session: !!j.access_token };
+  },
+  async signOut() { const a = this.auth; this.saveAuth(null); if (a) { try { await fetch(SUPABASE.url + '/auth/v1/logout', { method: 'POST', headers: { apikey: SUPABASE.key, Authorization: 'Bearer ' + a.access_token } }); } catch { } } },
+  async setPassword(password) { await this.fresh(); await this.call('/auth/v1/user', { method: 'PUT', body: { password } }); },
+  async checkPassword(email, password) { try { await this.signIn(email, password); return true; } catch { return false; } },
+  sig: (r) => JSON.stringify([r.data, r.public, r.members]),
+  async pull() {
+    await this.flush(); await this.fresh();
+    const rows = [];
+    for (let from = 0; ; from += 1000) {
+      const part = await (await this.call('/rest/v1/app_rows?select=tbl,id,data&order=tbl.asc,id.asc', { headers: { Range: `${from}-${from + 999}`, 'Range-Unit': 'items' } })).json();
+      rows.push(...part); if (part.length < 1000) break;
+    }
+    const T = Object.fromEntries(CLOUD_TABLES.map((t) => [t, []])); const priv = {}, docs = {}; let settings = null;
+    for (const r of rows) { if (r.tbl === 'users_private') priv[r.id] = r.data; else if (r.tbl === 'pro_docs') docs[r.id] = r.data; else if (r.tbl === 'settings') settings = r.data; else if (T[r.tbl]) T[r.tbl].push(r.data); }
+    T.users = T.users.map((u) => { const p = priv[u.id]; if (!p) return u; const { onboarding, ...rest } = p; return { ...u, ...rest, onboarding: { ...(u.onboarding || {}), ...(onboarding || {}) } }; });
+    T.pros = T.pros.map((p) => (docs[p.id] ? { ...p, documents: docs[p.id].documents || [] } : p));
+    CLOUD_TABLES.forEach((t) => { DB[t] = T[t]; }); if (settings) DB.settings = settings;
+    // o que veio do servidor fica marcado como guardado
+    this.synced = new Map(); const seen = new Set(rows.map((r) => r.tbl + ':' + r.id));
+    for (const r of cloudRows()) { const k = r.tbl + ':' + r.id; if (seen.has(k)) this.synced.set(k, this.sig(r)); }
+    try { Storage.set(DB_KEY, JSON.stringify(DB)); } catch { }
+    return rows.length;
+  },
+  schedule() { if (!this.on || !this.auth) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.flush(), 500); },
+  flush() { clearTimeout(this.timer); this.chain = this.chain.then(() => this.push()).catch((e) => this.fail(e)); return this.chain; },
+  fail(e) {
+    logEvent('error', 'cloud', `Falha ao guardar online: ${e?.msg || e?.message || e}`);
+    if (!this.failedOnce) { this.failedOnce = true; toast('Não foi possível guardar online. Verifica a ligação à Internet.', 'err'); setTimeout(() => (this.failedOnce = false), 60e3); }
+  },
+  async push() {
+    if (!this.on || !this.auth) return; await this.fresh(); if (!this.auth) return;
+    const me = this.auth.userId; const staff = !!userById(me)?.staff;
+    const rows = cloudRows(); const seen = new Set(); const up = [];
+    for (const r of rows) {
+      const k = r.tbl + ':' + r.id; seen.add(k); const s = this.sig(r); if (this.synced.get(k) === s) continue;
+      const mine = staff || r.members.includes(me) || r.tbl === 'profileViews';
+      const allowed = mine && (staff || !['settings', 'sponsors', 'audit'].includes(r.tbl)) && (staff || !['users', 'users_private', 'pros', 'pro_docs'].includes(r.tbl) || r.id === me);
+      this.synced.set(k, s); if (allowed) up.push(r);
+    }
+    const del = [...this.synced.keys()].filter((k) => !seen.has(k)); del.forEach((k) => this.synced.delete(k));
+    const send = async (batch) => this.call('/rest/v1/app_rows?on_conflict=tbl,id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: batch });
+    for (let i = 0; i < up.length;) {
+      const batch = []; let size = 0; while (i < up.length && batch.length < 50 && (size < 3e6 || !batch.length)) { const b = up[i++]; size += JSON.stringify(b.data).length; batch.push(b); }
+      try { await send(batch); }
+      catch (e) { if (batch.length === 1 || e.status === 0) throw e; for (const b of batch) { try { await send([b]); } catch (e2) { logEvent('warn', 'cloud', `Não guardado (${b.tbl}/${b.id}): ${e2.msg}`); } } }
+    }
+    const byT = {}; del.forEach((k) => { const i = k.indexOf(':'); (byT[k.slice(0, i)] ||= []).push(k.slice(i + 1)); });
+    for (const [t, ids] of Object.entries(byT)) for (let i = 0; i < ids.length; i += 40) {
+      const list = ids.slice(i, i + 40).map((x) => `"${String(x).replace(/"/g, '')}"`).join(',');
+      try { await this.call(`/rest/v1/app_rows?tbl=eq.${encodeURIComponent(t)}&id=in.(${encodeURIComponent(list)})`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); } catch (e) { logEvent('warn', 'cloud', `Não apagado (${t}): ${e.msg}`); }
+    }
+  },
+  // Arranque: entra com a sessão guardada e carrega os dados online.
+  async start() {
+    if (!this.enabled()) return false;
+    this.loadAuth();
+    try { await this.fresh(); await this.pull(); this.on = true; this.offline = false; }
+    catch (e) { this.on = false; this.offline = true; logEvent('error', 'cloud', `Sem ligação ao Supabase: ${e?.msg || e?.message || e}`); return false; }
+    const u = this.auth && userById(this.auth.userId);
+    if (u) { if (DB.session?.userId !== u.id) DB.session = { userId: u.id, at: nowISO(), persistent: true, tab: uid('t') }; }
+    else DB.session = null;
+    return true;
+  },
+  // Atualiza os dados de outros aparelhos sem interromper quem está a escrever.
+  async refresh() {
+    if (!this.on || document.hidden) return;
+    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (['registo', 'onboarding', 'editar-perfil', 'entrar', 'recuperar'].includes(S.route?.name)) return;
+    const before = JSON.stringify([...this.synced.entries()].length) + JSON.stringify(DB.notifications.length) + JSON.stringify(DB.messages.length) + JSON.stringify(DB.bookings.map((b) => b.status));
+    try { await this.pull(); } catch { return; }
+    const after = JSON.stringify([...this.synced.entries()].length) + JSON.stringify(DB.notifications.length) + JSON.stringify(DB.messages.length) + JSON.stringify(DB.bookings.map((b) => b.status));
+    if (before !== after && !S.sheet) render(true);
+  },
+};
+const cloudAuthError = (e) => {
+  const c = String(e?.code || '') + ' ' + String(e?.msg || '');
+  if (/already|exists|registered/i.test(c)) return { field: 'email', msg: 'Já existe uma conta com este email.' };
+  if (/weak|password/i.test(c) && e.status === 422) return { field: 'password', msg: 'A palavra-passe é demasiado fraca.' };
+  if (/email_not_confirmed/i.test(c)) return { msg: 'Falta confirmar o email desta conta.' };
+  if (/rate|limit/i.test(c) || e?.status === 429) return { msg: 'Demasiados pedidos. Tenta novamente dentro de alguns minutos.' };
+  if (e?.status === undefined || e?.status === 0 || e instanceof TypeError) return { msg: 'Sem ligação à Internet. Tenta novamente.' };
+  return { msg: 'Não foi possível concluir. Tenta novamente.' };
 };
 
 /* ---------- consultas de domínio ---------- */
@@ -1350,7 +1500,7 @@ const favCount = (proId) => Repo.where('favorites', (f) => f.proId === proId).le
 const clientsServed = (proId) => new Set(Repo.where('bookings', (b) => b.proId === proId && b.status === 'concluido').map((b) => b.clientId)).size;
 function viewsOf(proId, days = 7) { const out = []; const t = new Date(); for (let i = days - 1; i >= 0; i--) { const d = ymd(addDays(t, -i)); const v = Repo.find('profileViews', (x) => x.proId === proId && x.date === d); out.push({ date: d, n: v ? v.count : 0 }); } return out; }
 function recordView(proId) { const d = ymd(new Date()); const v = Repo.find('profileViews', (x) => x.proId === proId && x.date === d); if (v) { v.count++; Repo.save(); } else Repo.insert('profileViews', { id: uid('v'), proId, date: d, count: 1 }); }
-function notify(userId, text, link, icon = 'bell') { Repo.insert('notifications', { id: uid('n'), userId, text, link, icon, read: false, createdAt: nowISO() }); }
+function notify(userId, text, link, icon = 'bell') { Repo.insert('notifications', { id: uid('n'), userId, by: DB.session?.userId || null, text, link, icon, read: false, createdAt: nowISO() }); }
 function convBetween(a, b) {
   let c = Repo.find('conversations', (x) => x.participants.includes(a) && x.participants.includes(b));
   if (!c) c = Repo.insert('conversations', { id: uid('c'), participants: [a, b], lastAt: nowISO(), createdAt: nowISO() });
@@ -1388,6 +1538,7 @@ const Auth = {
   attempts: {}, lockUntil: {},
   current() {
     const s = DB.session; if (!s) return null;
+    if (Cloud.on && (!Cloud.auth || Cloud.auth.userId !== s.userId)) { DB.session = null; return null; }
     const u = userById(s.userId);
     const maxAge = s.persistent ? (DB.settings?.params?.sessionDays || 30) * 864e5 : 12 * 3600e3;
     let expired = !u || Date.now() - new Date(s.at).getTime() > maxAge;
@@ -1409,9 +1560,16 @@ const Auth = {
     if (role === 'client' && !feature('clientSignup')) throw { msg: 'Os registos de clientes estão temporariamente fechados.' };
     if (role === 'pro' && !feature('proSignup')) throw { msg: 'Os registos de profissionais estão temporariamente fechados.' };
     if (Repo.find('users', (u) => u.email === email)) throw { field: 'email', msg: 'Já existe uma conta com este email.' };
-    const salt = uid('s');
+    let id = uid('u'), salt = uid('s'), passHash;
+    if (Cloud.on) {
+      // conta online (Supabase Auth): a palavra-passe fica no Supabase, não na app
+      let r; try { r = await Cloud.signUp(email, password, { name: name.trim(), role }); } catch (e) { throw cloudAuthError(e); }
+      if (!r.user?.id) throw { msg: 'Não foi possível criar a conta. Tenta novamente.' };
+      if (!r.session) throw { msg: 'A conta foi criada, mas o Supabase está a pedir confirmação por email. A administração tem de desligar «Confirm email» no Supabase.' };
+      id = r.user.id; salt = undefined;
+    } else passHash = await hashPassword(password, salt);
     const u = Repo.insert('users', {
-      id: uid('u'), role, staff, name: name.trim(), email, salt, passHash: await hashPassword(password, salt), city: '', avatar: null, bio: '', goals: [],
+      id, role, staff, name: name.trim(), email, salt, passHash, city: '', avatar: null, bio: '', goals: [],
       emailVerified: false, status: 'ativo', prefs: null, discoverable: false, gender, genderAt: gender ? nowISO() : null, womenOnly: false,
       onboarding: { role, step: 0, data: {}, completed: role === 'staff', startedAt: nowISO() },
       consents: { terms: nowISO(), privacy: nowISO(), marketing: !!marketing, marketingAt: marketing ? nowISO() : null, version: '2026-11' }, createdAt: nowISO(),
@@ -1425,6 +1583,7 @@ const Auth = {
   async login(email, password, remember = true) {
     const key = email.trim().toLowerCase();
     if (Date.now() < (this.lockUntil[key] || 0)) throw { msg: `Demasiadas tentativas. Tenta novamente dentro de ${Math.ceil((this.lockUntil[key] - Date.now()) / 1000)} s.` };
+    if (Cloud.on) return this.loginCloud(key, password, remember);
     const u = Repo.find('users', (x) => x.email === key);
     const ok = u && (await hashPassword(password, u.salt)) === u.passHash;
     if (!ok) {
@@ -1435,7 +1594,38 @@ const Auth = {
     if (u.status !== 'ativo') { logEvent('security', 'auth', 'Tentativa de entrada em conta suspensa', u.id); throw { msg: 'Esta conta está suspensa. Contacta o suporte da plataforma.' }; }
     this.attempts[key] = 0; startSession(u, remember); logEvent('info', 'auth', 'Sessão iniciada', u.id); return u;
   },
-  logout() { const u = this.current(); if (u) logEvent('info', 'auth', 'Sessão terminada', u.id); DB.session = null; Repo.save(); },
+  async loginCloud(key, password, remember) {
+    const bad = () => {
+      this.attempts[key] = (this.attempts[key] || 0) + 1; logEvent('security', 'auth', `Falha de início de sessão (${this.attempts[key]}) para ${key}`);
+      if (this.attempts[key] >= 5) { this.lockUntil[key] = Date.now() + 60000; this.attempts[key] = 0; }
+      return { msg: 'Email ou palavra-passe incorretos.' };
+    };
+    let group = null;
+    try { await Cloud.signIn(key, password); }
+    catch (e) {
+      if (e?.status !== 400 && e?.status !== 401) throw cloudAuthError(e);
+      if (/email_not_confirmed/i.test(e.code + e.msg)) throw cloudAuthError(e);
+      // contas do grupo: na primeira entrada, a conta online é criada com a palavra-passe certa
+      const g = GROUP_LOGINS.find((x) => x.email === key);
+      if (!g || (await hashPassword(password, g.salt)) !== g.passHash) throw bad();
+      try { const r = await Cloud.signUp(key, password, { name: g.name, role: g.role }); if (!r.session) await Cloud.signIn(key, password); } catch { throw bad(); }
+      group = g;
+    }
+    try { await Cloud.pull(); } catch (e) { await Cloud.signOut(); throw cloudAuthError(e); }
+    const id = Cloud.auth.userId; let u = userById(id);
+    if (!u) {
+      const g = group || GROUP_LOGINS.find((x) => x.email === key); const now = nowISO(); const role = g?.role || 'client';
+      u = Repo.insert('users', { id, role, staff: g?.staff || null, name: g?.name || key.split('@')[0], email: key, city: '', avatar: null, bio: '', goals: [], emailVerified: true, status: 'ativo',
+        prefs: null, discoverable: false, gender: g?.gender || null, womenOnly: false, ...(g?.extra || {}), onboarding: { role, step: 0, data: {}, completed: role === 'staff', startedAt: now },
+        consents: { terms: now, privacy: now, marketing: false, version: '2026-11' }, createdAt: now });
+      if (role === 'pro' && !proByUser(id)) Repo.insert('pros', newProProfile(id, ''));
+    }
+    if (!u.email) u.email = key;
+    if (u.status !== 'ativo') { await Cloud.signOut(); throw { msg: 'Esta conta está suspensa. Contacta o suporte da plataforma.' }; }
+    this.attempts[key] = 0; startSession(u, remember); logEvent('info', 'auth', 'Sessão iniciada', u.id); return u;
+  },
+  async checkPassword(u, pw) { return Cloud.on ? Cloud.checkPassword(u.email || Cloud.auth?.email, pw) : (await hashPassword(pw, u.salt)) === u.passHash; },
+  logout() { const u = this.current(); if (u) logEvent('info', 'auth', 'Sessão terminada', u.id); DB.session = null; Repo.save(); if (Cloud.on) Cloud.signOut(); },
 };
 function newProProfile(userId, city) {
   return {
@@ -3496,7 +3686,7 @@ S.adm = { bkTab: 'todos', q: '', tab: 'todos', status: 'todos', proTab: 'pendent
 S.sudoUntil = 0;
 const ADM_SECTIONS = [['developer', 'grid', 'Dashboard', 'stats'], ['developer-utilizadores', 'users', 'Utilizadores', 'users'], ['developer-profissionais', 'badge', 'Profissionais', 'pros'], ['developer-marcacoes', 'calendar', 'Marcações', 'stats'], ['developer-zonas', 'pin', 'Zonas e procura', 'stats'], ['developer-conteudos', 'flag', 'Moderação', 'content'], ['developer-patrocinios', 'megaphone', 'Patrocínios', 'content'], ['developer-config', 'gear', 'Configuração', 'config'], ['developer-registos', 'terminal', 'Registos', 'logs']];
 // A conta de avaliação do projeto não conta: a configuração inicial continua disponível até existir um administrador próprio.
-const staffExists = () => DB.users.some((u) => u.staff && !u.evalAccount);
+const staffExists = () => Cloud.on || DB.users.some((u) => u.staff && !u.evalAccount);
 const sudoOk = () => Date.now() < S.sudoUntil;
 function touchSudo() { if (sudoOk()) S.sudoUntil = Date.now() + 15 * 60e3; }
 function requirePerm(perm) {
@@ -4979,6 +5169,7 @@ Object.assign(FORMS, {
   },
   async recover(f) {
     const email = val(f, 'email').toLowerCase(); if (!EMAIL_RE.test(email)) return showErrors(f, { email: 'Indica um email válido.' });
+    if (Cloud.on) return showErrors(f, { form: 'Para repor a palavra-passe, fala com a equipa CoachUp: a administração pode ajudar-te a recuperar o acesso.' });
     if (!emailReady()) return showErrors(f, { form: 'O envio de emails ainda não está ligado, por isso não conseguimos mandar o código. Fala com a equipa CoachUp para repor o acesso.' });
     if (!rateLimit('rec:' + email, 3, 15)) return showErrors(f, { form: 'Pediste demasiados códigos. Tenta novamente dentro de 15 minutos.' });
     const u = Repo.find('users', (x) => x.email === email);
@@ -5008,7 +5199,7 @@ Object.assign(FORMS, {
   },
   async sudo(f) {
     const u = Auth.current(); if (!isStaff(u)) return;
-    if ((await hashPassword(f.elements.password.value, u.salt)) !== u.passHash) { logEvent('security', 'admin', 'Reautenticação administrativa falhada', u.id); return showErrors(f, { form: 'Palavra-passe incorreta.' }); }
+    if (!(await Auth.checkPassword(u, f.elements.password.value))) { logEvent('security', 'admin', 'Reautenticação administrativa falhada', u.id); return showErrors(f, { form: 'Palavra-passe incorreta.' }); }
     S.sudoUntil = Date.now() + 15 * 60e3; logEvent('security', 'admin', 'Entrada na área de administração', u.id); render();
   },
   report(f) {
@@ -5021,13 +5212,14 @@ Object.assign(FORMS, {
   async 'set-email'(f) {
     const u = requireUser(); if (!u) return; const email = val(f, 'email').toLowerCase(); const e = {};
     if (!EMAIL_RE.test(email)) e.email = 'Email inválido.'; else if (Repo.find('users', (x) => x.email === email && x.id !== u.id)) e.email = 'Este email já está em uso.';
-    if (!e.email && (await hashPassword(f.elements.password.value, u.salt)) !== u.passHash) e.password = 'Palavra-passe incorreta.'; if (!showErrors(f, e)) return;
+    if (Cloud.on) e.email = 'Com a base de dados online, o email da conta não pode ser mudado aqui. Fala com a equipa CoachUp.';
+    if (!e.email && !(await Auth.checkPassword(u, f.elements.password.value))) e.password = 'Palavra-passe incorreta.'; if (!showErrors(f, e)) return;
     u.email = email; u.emailVerified = false; Repo.save(); logEvent('security', 'auth', 'Email da conta alterado', u.id); if (emailReady()) { await sendVerification(u); toast('Email alterado. Confirma o novo endereço.'); go('verificar-email'); } else { toast('Email alterado.'); render(true); }
   },
   async 'set-password'(f) {
     const u = requireUser(); if (!u) return; const e = {}; const pe = Auth.validatePassword(f.elements.next.value, u.role === 'staff');
-    if ((await hashPassword(f.elements.current.value, u.salt)) !== u.passHash) e.current = 'Palavra-passe atual incorreta.'; else if (pe) e.next = pe; if (!showErrors(f, e)) return;
-    u.salt = uid('s'); u.passHash = await hashPassword(f.elements.next.value, u.salt); Repo.save(); logEvent('security', 'auth', 'Palavra-passe alterada', u.id); f.reset(); toast('Palavra-passe alterada.');
+    if (!(await Auth.checkPassword(u, f.elements.current.value))) e.current = 'Palavra-passe atual incorreta.'; else if (pe) e.next = pe; if (!showErrors(f, e)) return;
+    if (Cloud.on) { try { await Cloud.setPassword(f.elements.next.value); } catch (er) { return showErrors(f, { form: cloudAuthError(er).msg }); } } else { u.salt = uid('s'); u.passHash = await hashPassword(f.elements.next.value, u.salt); } Repo.save(); logEvent('security', 'auth', 'Palavra-passe alterada', u.id); f.reset(); toast('Palavra-passe alterada.');
   },
   'cfg-spec'(f) {
     const u = requirePerm('config'); if (!u) return; const l = val(f, 'label'); if (l.length < 3) return showErrors(f, { label: 'Mínimo 3 caracteres.' });
@@ -5303,7 +5495,9 @@ async function boot() {
   document.body.insertAdjacentHTML('beforeend', '<div id="sheet-root"></div><div id="toast-root" class="toasts" aria-live="polite"></div>');
   app().innerHTML = `<div style="min-height:100vh;display:grid;place-items:center">${logo()}</div>`;
   if (!Repo.load() || !DB.users || (DB.version || 1) > SCHEMA) await seed();
-  TABLES.forEach((t) => (DB[t] ||= [])); migrate(); await ensureTestAccounts(); purgeDemo();
+  TABLES.forEach((t) => (DB[t] ||= [])); migrate();
+  if (await Cloud.start()) { TABLES.forEach((t) => (DB[t] ||= [])); migrate(); } else await ensureTestAccounts();
+  purgeDemo();
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest('a[href="#termos"], a[href="#politica-privacidade"], a[href="#cookies"]');
     if (!a || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
@@ -5332,9 +5526,11 @@ async function boot() {
   });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.sheet) closeSheet(); });
   S.navCount = 0; window.addEventListener('hashchange', () => { S.navCount++; route(); });
-  window.addEventListener('storage', (e) => { if (e.key === DB_KEY) { Repo.load(); render(true); if (S.sheet) renderSheet(); } });
+  window.addEventListener('storage', (e) => { if (e.key === DB_KEY && !Cloud.on) { Repo.load(); render(true); if (S.sheet) renderSheet(); } });
   setInterval(() => { if (document.hidden || S.sheet?.type === 'booking') return; const before = JSON.stringify(DB.bookings.map((b) => b.status)); sweep(); if (S.sheet?.type === 'now') renderSheet(); if (before !== JSON.stringify(DB.bookings.map((b) => b.status)) && !S.sheet) render(true); }, 30000);
   let lastW = innerWidth; window.addEventListener('resize', () => { if ((lastW >= 900) !== (innerWidth >= 900) && S.route.name === 'mensagens') render(true); lastW = innerWidth; });
+  if (Cloud.on) { setInterval(() => Cloud.refresh(), 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.refresh(); }); window.addEventListener('pagehide', () => Cloud.flush()); }
+  if (Cloud.offline) setTimeout(() => toast('Sem ligação à base de dados online: por agora, os dados ficam só neste aparelho.', 'err'), 1200);
   route(); S.booted = true; setTimeout(geoOnStart, 900);
   if (!Storage.ok) toast('O armazenamento deste navegador está bloqueado: os dados só duram até fechares a página.', 'err');
 }
