@@ -17,6 +17,8 @@
 --           ├─ publicacoes ── comentarios
 --           └─ mensagens ── conversas
 --   patrocinios · denuncias
+--   pagina_inicial: que fotografia aparece em cada área da página inicial
+--   (de um profissional registado ou da equipa) — app_private.sync_pagina_inicial()
 -- =====================================================================
 
 create or replace function app_private.img(t text) returns text language sql immutable set search_path = '' as $$
