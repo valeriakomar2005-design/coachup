@@ -1417,6 +1417,22 @@ const Cloud = {
     catch (e) { if (e.status >= 400 && e.status < 500) this.saveAuth(null); }
   },
   async signIn(email, password) { return this.keep(await (await this.call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password }, bearer: false })).json()); },
+  async register(email, password, name, role) {
+    let r; try { r = await fetch(SUPABASE.url + '/functions/v1/registar', { method: 'POST', headers: { apikey: SUPABASE.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, name, role }) }); }
+    catch (e) { throw { status: 0, code: 'network', msg: 'Sem ligação' }; }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404) throw { status: 404, code: 'no_function' };
+    if (!r.ok) throw { status: r.status, code: j.erro === 'existe' ? 'user_already_exists' : j.erro || '', msg: j.msg || 'Erro' };
+    return j;
+  },
+  // Cria a conta (pela função «registar»; se não existir, pelo registo normal do Supabase) e, se adopt, entra logo.
+  async createAccount(email, password, data, adopt = true) {
+    let j;
+    try { j = await this.register(email, password, data.name, data.role); }
+    catch (e) { if (e.status === 404) return this.signUp(email, password, data, adopt); throw e; }
+    if (!adopt) return { user: { id: j.id }, session: false };
+    const s = await this.signIn(email, password); return { user: s.user, session: true };
+  },
   async signUp(email, password, data, adopt = true) {
     const j = await (await this.call('/auth/v1/signup', { method: 'POST', body: { email, password, data }, bearer: false })).json();
     if (adopt && j.access_token) this.keep(j);
@@ -1527,7 +1543,8 @@ const Cloud = {
 const cloudAuthError = (e) => {
   const c = String(e?.code || '') + ' ' + String(e?.msg || '');
   if (/already|exists|registered/i.test(c)) return { field: 'email', msg: 'Já existe uma conta com este email.' };
-  if (/weak|password/i.test(c) && e.status === 422) return { field: 'password', msg: 'A palavra-passe é demasiado fraca.' };
+  if (/weak|password/i.test(c) && (e.status === 422 || e.status === 400)) return { field: 'password', msg: e?.msg && e.msg !== 'Erro' ? e.msg : 'A palavra-passe é demasiado fraca.' };
+  if (/sending|smtp|email/i.test(c) && e?.status === 500) return { msg: 'O envio de emails do Supabase está avariado. A administração tem de corrigir as definições de email (SMTP).' };
   if (/email_not_confirmed/i.test(c)) return { msg: 'Falta confirmar o email desta conta.' };
   if (/rate|limit/i.test(c) || e?.status === 429) return { msg: 'Demasiados pedidos. Tenta novamente dentro de alguns minutos.' };
   if (e?.status === undefined || e?.status === 0 || e instanceof TypeError) return { msg: 'Sem ligação à Internet. Tenta novamente.' };
@@ -1609,9 +1626,9 @@ const Auth = {
     let id = uid('u'), salt = uid('s'), passHash;
     if (Cloud.on) {
       // conta online (Supabase Auth): a palavra-passe fica no Supabase, não na app
-      let r; try { r = await Cloud.signUp(email, password, { name: name.trim(), role }); } catch (e) { throw cloudAuthError(e); }
+      let r; try { r = await Cloud.createAccount(email, password, { name: name.trim(), role }, !staff); } catch (e) { throw cloudAuthError(e); }
       if (!r.user?.id) throw { msg: 'Não foi possível criar a conta. Tenta novamente.' };
-      if (!r.session) throw { msg: 'A conta foi criada, mas o Supabase está a pedir confirmação por email. A administração tem de desligar «Confirm email» no Supabase.' };
+      if (!r.session && !staff) throw { msg: 'A conta foi criada, mas o Supabase está a pedir confirmação por email. A administração tem de desligar «Confirm email» no Supabase.' };
       id = r.user.id; salt = undefined;
     } else passHash = await hashPassword(password, salt);
     const u = Repo.insert('users', {
@@ -1654,7 +1671,7 @@ const Auth = {
       // contas do grupo: na primeira entrada, a conta online é criada com a palavra-passe certa
       const g = GROUP_LOGINS.find((x) => x.email === key);
       if (!g || (await hashPassword(password, g.salt)) !== g.passHash) throw bad();
-      let r; try { r = await Cloud.signUp(key, password, { name: g.name, role: g.role }); } catch (e2) { if (/already|exists|registered/i.test((e2?.code || '') + (e2?.msg || ''))) throw bad(); throw cloudAuthError(e2); }
+      let r; try { r = await Cloud.createAccount(key, password, { name: g.name, role: g.role }); } catch (e2) { if (/already|exists|registered/i.test((e2?.code || '') + (e2?.msg || ''))) throw bad(); throw cloudAuthError(e2); }
       if (!r.session) throw { msg: 'A conta foi criada no Supabase, mas está à espera de confirmação por email. Abre o email de confirmação ou desliga «Confirm email» no Supabase e tenta outra vez.' };
       group = g;
     }
@@ -3983,6 +4000,7 @@ function admUsers(me) {
   if (qv) list = list.filter((u) => (u.name + ' ' + u.email + ' ' + (u.fullName || '')).toLowerCase().includes(qv));
   const sf = { ativos: (u) => u.status === 'ativo', suspensos: (u) => u.status !== 'ativo', email: (u) => needsEmail(u), incompleto: (u) => !u.onboarding?.completed }[A.status]; if (sf) list = list.filter(sf);
   return `${pageHead('Gestão de <span class="it">utilizadores</span>', `${DB.users.length} contas`)}
+    <div class="row mt8" style="gap:8px;flex-wrap:wrap"><span class="xs muted">${ic('download')} Exportar para Excel (CSV):</span>${[['contas', 'Contas'], ['profissionais', 'Profissionais'], ['marcacoes', 'Marcações']].map(([k, l]) => `<button class="chip" data-a="adm-export" data-k="${k}">${l}</button>`).join('')}</div>
     <div class="seg" style="margin-bottom:12px">${[['todos', 'Todos'], ['clientes', 'Clientes'], ['profissionais', 'Profissionais'], ['equipa', 'Equipa']].map(([k, l]) => `<button class="${A.tab === k ? 'on' : ''}" data-a="adm-set" data-k="tab" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="input-ic">${ic('search')}<input class="input" id="adm-q" data-in="adm-q" value="${esc(A.q)}" placeholder="Pesquisar por nome ou email" autocomplete="off"></div>
     <div class="chips mt12">${[['todos', 'Todos os estados'], ['ativos', 'Ativas'], ['suspensos', 'Suspensas'], ['email', 'Email por confirmar'], ['incompleto', 'Registo incompleto']].map(([k, l]) => `<button class="chip ${A.status === k ? 'on' : ''}" data-a="adm-set" data-k="status" data-v="${k}">${l}</button>`).join('')}</div>
@@ -5572,6 +5590,19 @@ Object.assign(A, {
   'pt-pref': (el) => { const u = requireUser(); if (!u) return; u.prefs ||= {}; u.prefs.ptGender = 'indiferente'; u.womenOnly = false; S.d.F.gender = 'qualquer'; Repo.save(); toast('Preferência de PT alterada para “Indiferente”.'); render(true); },
   'ai-run': (el) => aiRun(el.dataset.id),
   'ai-qs': () => aiQs(),
+  'adm-export': (el) => {
+    const me = Auth.current(); if (!me?.staff) return; const k = el.dataset.k; const name = (id) => userById(id)?.name || '';
+    const sets = {
+      contas: [['Nome', 'Email', 'Tipo', 'Cidade', 'Estado', 'Criada em'], DB.users.map((u) => [u.name, u.email || '', u.staff ? 'administração' : u.role === 'pro' ? 'profissional' : 'cliente', u.city || '', u.status || 'ativo', (u.createdAt || '').slice(0, 10)])],
+      profissionais: [['Nome', 'Profissões', 'Especialidades', 'Cidade', 'Publicado', 'Validação', 'Serviços'], DB.pros.map((p) => [name(p.userId), (p.professions || []).join(' · ') || p.profession || '', (p.specialties || []).join(' · '), p.city || '', p.published === false ? 'não' : 'sim', p.verificationStatus || '', servicesOf(p.userId).length])],
+      marcacoes: [['Cliente', 'Profissional', 'Serviço', 'Dia', 'Hora', 'Modalidade', 'Estado'], DB.bookings.map((b) => [name(b.clientId), name(b.proId), b.serviceTitle || '', b.date || '', b.time || '', b.modality || '', b.status || ''])],
+    };
+    const [head, rows] = sets[k]; const cell = (v) => { const s = String(v ?? ''); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const csv = '\ufeff' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = `coachup-${k}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    audit(me, 'Exportação de dados', 'export', k, `${rows.length} linhas`); toast(`${rows.length} linhas exportadas.`);
+  },
   'howto-share': async () => {
     const data = { title: 'CoachUp', text: 'Encontra o teu personal trainer, nutricionista ou fisioterapeuta perto de ti.', url: SITE_URL };
     try { if (navigator.share) { await navigator.share(data); return; } } catch (e) { if (e?.name === 'AbortError') return; }

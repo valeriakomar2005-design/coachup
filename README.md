@@ -60,3 +60,10 @@ só são vistos pelas pessoas envolvidas e pela administração. Ninguém se pod
 uma conta suspensa ou dar a si próprio o selo de verificado. As regras foram testadas com 17 cenários.
 
 Sem ligação ao Supabase (por exemplo, na pré-visualização do Claude), a app continua a funcionar só nesse navegador.
+
+### Registo de contas e exportação
+
+- As contas novas são criadas pela função `registar` do Supabase (ver `supabase/functions/registar/`), já confirmadas:
+  os registos funcionam mesmo que o envio de emails esteja avariado.
+- A recuperação da palavra-passe continua a precisar do envio de emails (SMTP) configurado no Supabase.
+- Administração → Utilizadores: exportar contas, profissionais e marcações para Excel (CSV).
