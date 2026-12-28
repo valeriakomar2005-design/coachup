@@ -4692,7 +4692,12 @@ function proPhotoChoices(p, u) {
 const proHomePhoto = (p, u) => { const c = proPhotoChoices(p, u); return (c.find((x) => x[0] === p.homePhoto) || c[0] || [])[2] || null; };
 const proHomeChoice = (p, u) => { const c = proPhotoChoices(p, u); return (c.find((x) => x[0] === p.homePhoto) || c[0] || [])[0] || null; };
 /* Fotografias reais da equipa CoachUp, mostradas enquanto ainda não há um profissional registado com fotografia nessa área. */
-const TEAM_HOME_PHOTOS = { hipertrofia: { who: 'Henrique', img: ASSET + 'media/equipa/henrique.jpg', pos: '62% 35%' } };
+const TEAM_HOME_PHOTOS = {
+  hipertrofia: { who: 'Henrique', img: ASSET + 'media/equipa/henrique.jpg', pos: '62% 35%' },
+  emagrecimento: { who: 'Valéria Komar', img: ASSET + 'media/equipa/valeria.jpg', pos: '50% 22%' },
+  musculacao: { who: 'Diogo Rua', img: ASSET + 'media/equipa/diogo.jpg', pos: '50% 22%' },
+  mobilidade: { who: 'Frank Sampaio', img: ASSET + 'media/equipa/frank.jpg', pos: '50% 25%' },
+};
 // Fotografias da equipa por área: ficam na configuração da plataforma (base de dados) e os ficheiros no Storage.
 // Se a administração ainda não as guardou, usa as que vêm no código (só a do Henrique).
 function teamHomePhoto(k) { const hp = DB.settings?.homePhotos; return hp && Object.prototype.hasOwnProperty.call(hp, k) ? hp[k] : TEAM_HOME_PHOTOS[k] || null; }
