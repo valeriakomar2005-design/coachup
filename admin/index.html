@@ -1976,7 +1976,15 @@ const TEAM_PROS = [
 ];
 function ensureTeamPros() {
   const week = { 1: [['09:00', '13:00'], ['17:00', '21:00']], 2: [['09:00', '13:00'], ['17:00', '21:00']], 3: [['09:00', '13:00'], ['17:00', '21:00']], 4: [['09:00', '13:00'], ['17:00', '21:00']], 5: [['09:00', '13:00'], ['17:00', '20:00']], 6: [['09:00', '13:00']] };
-  const prevOb = S.ob; let made = 0;
+  const prevOb = S.ob; let made = 0, fixed = 0;
+  // O site principal e a administração (uma pasta abaixo) partilham estes dados: acerta o caminho das fotografias ao site aberto.
+  const fix = (s) => (typeof s === 'string' && /^(\.\.\/)?media\//.test(s) ? ASSET + s.replace(/^(\.\.\/)?/, '') : s);
+  for (const x of TEAM_PROS) {
+    const u0 = userById(x.id); const p0 = u0 && proByUser(u0.id);
+    if (u0 && fix(u0.avatar) !== u0.avatar) { u0.avatar = fix(u0.avatar); fixed++; }
+    (p0?.gallery || []).forEach((g) => { if (fix(g.src) !== g.src) { g.src = fix(g.src); fixed++; } });
+  }
+  if (fixed) Repo.save();
   for (const x of TEAM_PROS) {
     if (userById(x.id) || Repo.find('users', (u) => u.email === x.email)) continue;
     const now = nowISO();
