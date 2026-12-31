@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-PT"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#36A9F2"><link rel="canonical" href="https://coachup-qnkm.netlify.app/"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CoachUp"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#36A9F2"><link rel="canonical" href="https://valeriakomar2005-design.github.io/coachup/"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="CoachUp"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>CoachUp — Encontra o teu Personal Trainer</title>
 <meta name="description" content="CoachUp liga-te a personal trainers e profissionais de fitness perto de ti. Compara perfis, preços, avaliações e disponibilidade real, e contrata em poucos passos.">
 <meta property="og:type" content="website"><meta property="og:title" content="CoachUp — O teu objetivo. O profissional certo."><meta property="og:description" content="CoachUp liga-te a personal trainers e profissionais de fitness perto de ti. Compara perfis, preços, avaliações e disponibilidade real, e contrata em poucos passos."><meta property="og:locale" content="pt_PT">
@@ -949,6 +949,7 @@ button.tr:hover{background:var(--ice)}
 .spec-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:40px}
 @media(min-width:720px){.spec-grid{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:1040px){.spec-grid{grid-template-columns:repeat(5,1fr)}}
+@media(min-width:1040px){.spec-grid:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,1fr)}.spec-grid:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,1fr)}.spec-grid:has(>:nth-child(8):last-child){grid-template-columns:repeat(4,1fr)}}
 .spec-card{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:3/4;background:var(--navy);display:flex;align-items:flex-end;text-align:left;color:#fff;box-shadow:var(--shadow-sm);transition:transform .35s var(--ease),box-shadow .35s}
 .spec-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;transition:transform .6s var(--ease)}
 .spec-card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(16,45,80,.88))}
@@ -4298,7 +4299,7 @@ function vExplore(u) {
     ${u?.role === 'client' && u.onboarding?.completed && !u.prefs?.ptGender ? `<div class="q-banner">${ic('handshake')}<div class="grow"><b>Responde às perguntas de compatibilidade</b><div class="xs">Preferência de PT, objetivos, saúde, medidas e medicação — as mesmas que os profissionais respondem. Cruzamos tudo automaticamente.</div></div><button class="btn btn-lime btn-sm" data-a="ob-edit" data-s="${stepIdx('client', 'objetivos')}">Responder</button></div>` : ''}
     ${locBlock(u)}
     <div class="res-h" style="margin-top:18px"><h2>Que serviço procuras?</h2>${S.d.cat !== 'todos' ? `<button class="lnk" data-a="d-cat" data-k="todos">Limpar</button>` : ''}</div>
-    <div class="cats">${CATS.map(([k, l, i]) => { const n = visiblePros().filter((p) => catMatches(p, k)).length; return `<button class="cat ${S.d.cat === k ? 'on' : ''}" data-a="d-cat" data-k="${k}"><span class="ci">${ic(i)}</span>${l}${k !== 'todos' ? `<span class="cn">${n ? plural(n, 'profissional', 'profissionais') : 'Em breve'}</span>` : ''}</button>`; }).join('')}<button class="cat ${!CATS.some((c) => c[0] === S.d.cat) ? 'on' : ''}" data-a="d-more"><span class="ci">${ic('more')}</span>${CATS.some((c) => c[0] === S.d.cat) ? 'Outras' : esc(specLabel(S.d.cat))}</button></div>
+    <div class="cats">${CATS.map(([k, l, i]) => { const n = visiblePros().filter((p) => catMatches(p, k)).length; if (k !== 'todos' && !n && S.d.cat !== k) return ''; /* áreas ainda sem profissionais ficam escondidas (continuam em «Outras») */ return `<button class="cat ${S.d.cat === k ? 'on' : ''}" data-a="d-cat" data-k="${k}"><span class="ci">${ic(i)}</span>${l}${k !== 'todos' ? `<span class="cn">${n ? plural(n, 'profissional', 'profissionais') : 'Em breve'}</span>` : ''}</button>`; }).join('')}<button class="cat ${!CATS.some((c) => c[0] === S.d.cat) ? 'on' : ''}" data-a="d-more"><span class="ci">${ic('more')}</span>${CATS.some((c) => c[0] === S.d.cat) ? 'Outras' : esc(specLabel(S.d.cat))}</button></div>
     <div class="input-ic mt12">${ic('search')}<input class="input" id="d-text" data-in="d-text" value="${esc(S.d.text)}" placeholder="Ex.: PT especializado em hipertrofia" autocomplete="off" aria-label="Pesquisa livre"></div>
     ${parsed.specs.length || parsed.gender || parsed.online ? `<p class="xs muted mt8">${ic('sparkle')} Interpretámos: ${[...parsed.specs.map(specLabel), parsed.online ? 'online' : '', parsed.gender ? 'PT mulher' : ''].filter(Boolean).join(' · ')}</p>` : ''}
     <button class="now-cta" data-a="now-open"><span class="ni2">${ic('zap')}</span><span><b>Preciso de um profissional agora</b><span>Só mostra quem confirmou disponibilidade e tem vaga</span></span><i class="pulse"></i></button>
@@ -4568,7 +4569,7 @@ function vHome() {
       <div class="reveal d1">${near.slice(0, 3).map((x) => rcard(x, null, { noCmp: true, noWhy: true, noScore: true })).join('')}<a href="#explorar" class="btn btn-lime btn-lg btn-block">${ic('mapPin2')} Explorar profissionais</a></div></div></div></section>
 
   <section class="lp-sec" id="especialidades"><div class="lp-in"><span class="lp-kick reveal">Especialidades</span><h2 class="lp-h2 reveal d1">Existe um profissional <em>para cada objetivo.</em></h2>
-    <div class="spec-grid">${LP_SPECS.map(([k, l, , icon], i) => { const n = visiblePros().filter((p) => p.specialties.includes(k)).length; const hc = specHomeCard(k); return `<button class="spec-card ${hc ? '' : 'noimg'} reveal d${(i % 4) + 1}" data-a="lp-spec" data-k="${k}">${hc ? `<img src="${hc.img}" alt="${esc(hc.who)}, ${esc(l)}" loading="lazy"${hc.pos ? ` style="object-position:${hc.pos}"` : ''}>` : `<span class="sc-ic">${ic(icon)}</span>`}<span class="sc-in"><b>${l}</b>${hc ? `<span class="sc-who">${esc(hc.who)}${hc.more ? ` e mais ${hc.more}` : ''}</span>` : ''}<span>${n ? plural(n, 'profissional', 'profissionais') : 'Em breve'} ${ic('arrowR')}</span></span></button>`; }).join('')}</div></div></section>
+    <div class="spec-grid">${LP_SPECS.map(([k, l, , icon]) => [k, l, icon]).filter(([k]) => visiblePros().some((p) => p.specialties.includes(k)) || specHomeCard(k)).map(([k, l, icon], i) => { const n = visiblePros().filter((p) => p.specialties.includes(k)).length; const hc = specHomeCard(k); return `<button class="spec-card ${hc ? '' : 'noimg'} reveal d${(i % 4) + 1}" data-a="lp-spec" data-k="${k}">${hc ? `<img src="${hc.img}" alt="${esc(hc.who)}, ${esc(l)}" loading="lazy"${hc.pos ? ` style="object-position:${hc.pos}"` : ''}>` : `<span class="sc-ic">${ic(icon)}</span>`}<span class="sc-in"><b>${l}</b>${hc ? `<span class="sc-who">${esc(hc.who)}${hc.more ? ` e mais ${hc.more}` : ''}</span>` : ''}<span>${n ? plural(n, 'profissional', 'profissionais') : 'Em breve'} ${ic('arrowR')}</span></span></button>`; }).join('')}</div></div></section>
 
   
 
@@ -4650,7 +4651,7 @@ const ASSET = window.COACHUP_ADMIN ? '../' : '';
 const SOCIAL = [['Instagram', ''], ['TikTok', ''], ['LinkedIn', '']];
 const SOCIAL_KEYS = [['instagram', 'Instagram', 'instagram.com/…'], ['tiktok', 'TikTok', 'tiktok.com/@…'], ['facebook', 'Facebook', 'facebook.com/…'], ['linkedin', 'LinkedIn', 'linkedin.com/company/…']];
 const socialLinks = () => { const s = DB.settings?.social || {}; return SOCIAL_KEYS.map(([k, n]) => [n, (s[k] || (SOCIAL.find((x) => x[0] === n) || [])[1] || '').trim(), k]).filter((x) => /^https:\/\//i.test(x[1])); };
-const SITE_URL = 'https://coachup-qnkm.netlify.app/';
+const SITE_URL = 'https://valeriakomar2005-design.github.io/coachup/';
 const HOWTO_VIDEO = ASSET + 'media/como-funciona.mp4', HOWTO_POSTER = ASSET + 'media/como-funciona.jpg';
 function socialIcon(k) {
   const P = { instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>',

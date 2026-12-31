@@ -31,7 +31,7 @@ Os dados de saúde ficam numa tabela à parte: só o próprio cliente os vê, e 
 
 - **Dados de apresentação:** no painel da administração há um cartão "Dados de apresentação" para carregar 10 profissionais e 19 clientes de exemplo (marcados como "Exemplo", sem fotografias de pessoas nem avaliações) e para os apagar.
 - **Instalar como app:** no iPad/iPhone, Safari → Partilhar → "Adicionar ao ecrã principal". Ícones em `icons/`, manifesto em `manifest.webmanifest` (o da administração em `admin/manifest.webmanifest`, gerado pelo `scripts/build-admin.py`).
-- **Google:** `robots.txt` e `sitemap.xml` apontam para o endereço principal, https://coachup-qnkm.netlify.app. A administração não é indexada.
+- **Google:** `robots.txt` e `sitemap.xml` apontam para o endereço principal, https://valeriakomar2005-design.github.io/coachup. A administração não é indexada.
 
 ## Base de dados online (Supabase)
 
