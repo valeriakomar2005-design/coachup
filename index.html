@@ -1965,6 +1965,38 @@ function seedClientPrefs(u) {
    Credenciais fracas, só para testes internos: remover antes do lançamento. Não são contas de administração. */
 const TEST_ACCOUNTS = []; // sem contas de teste: a aplicação começa vazia
 const TEST_LOGINS = new Set(TEST_ACCOUNTS.map((t) => t.login));
+/* Personal trainers da equipa: as contas verdadeiras estão no Supabase. Quando a app não consegue ligar-se
+   (por exemplo, na pré-visualização do Claude), estas cópias locais fazem-nos aparecer e deixam-nos entrar
+   com a mesma palavra-passe (só guardamos o hash). Com ligação, valem os dados do Supabase. */
+const TEAM_PROS = [
+  { id: "23596b64-5537-42f5-9db1-e7160641b1b8", name: "Diogo Rua", email: "diogo.rua@coachup-equipa.pt", salt: "team-9cb270d33903", passHash: "pbkdf2$45a1ac11bf6288e6c455d73cd24d02fe011ad891090ee4e2fd778ef75961d5a6", gender: "homem", city: "Porto", specialties: ["musculacao", "hipertrofia"], modality: "ambos", price: 30, goals: ["massa", "forca"], home: "musculacao", foto: "diogo" },
+  { id: "2234e909-70f9-498e-bbbb-eaa0e72acb96", name: "Valéria Komar", email: "valeriakomar2005@gmail.com", salt: "team-fe70f51d61b2", passHash: "pbkdf2$9b0c784608d9cd34d39e714c35b60774eaa3c9f112dc0f07345d4d4f632e6c09", gender: "mulher", city: "Póvoa de Varzim", specialties: ["emagrecimento", "funcional"], modality: "ambos", price: 30, goals: ["perder_peso", "condicao"], home: "emagrecimento", foto: "valeria" },
+  { id: "05fb93a8-da3e-43ef-8d2b-237b5a4da926", name: "Frank Sampaio", email: "frank.sampaio@coachup-equipa.pt", salt: "team-c984c53cd9a9", passHash: "pbkdf2$7b476b5b7088afd0bb22e6611d9aeec6481cc6b781b79cfc7385e2c9edc20957", gender: "homem", city: "Matosinhos", specialties: ["mobilidade", "prep_fisica"], modality: "presencial", price: 35, goals: ["mobilidade", "saude"], home: "mobilidade", foto: "frank" },
+  { id: "3eec4334-7ce0-4d39-bbb1-f906bbd01fde", name: "Ângelo Santos", email: "angelosantos8@gmail.com", salt: "team-c714e60262ca", passHash: "pbkdf2$050e3f0ae80cbc9bc806e766da110c3a5579f62c8ad73704da9f66f97ce50060", gender: "homem", city: "Vila Nova de Gaia", specialties: ["prep_fisica", "funcional"], modality: "ambos", price: 30, goals: ["condicao", "forca"], home: "prep_fisica", foto: "angelo" },
+];
+function ensureTeamPros() {
+  const week = { 1: [['09:00', '13:00'], ['17:00', '21:00']], 2: [['09:00', '13:00'], ['17:00', '21:00']], 3: [['09:00', '13:00'], ['17:00', '21:00']], 4: [['09:00', '13:00'], ['17:00', '21:00']], 5: [['09:00', '13:00'], ['17:00', '20:00']], 6: [['09:00', '13:00']] };
+  const prevOb = S.ob; let made = 0;
+  for (const x of TEAM_PROS) {
+    if (userById(x.id) || Repo.find('users', (u) => u.email === x.email)) continue;
+    const now = nowISO();
+    const u = Repo.insert('users', { id: x.id, role: 'pro', staff: null, name: x.name, email: x.email, salt: x.salt, passHash: x.passHash, city: x.city, avatar: `${ASSET}media/equipa/${x.foto}-perfil.jpg`, bio: '', goals: [],
+      emailVerified: true, status: 'ativo', prefs: null, discoverable: false, gender: x.gender, genderAt: now, womenOnly: false, groupAccount: true, teamAccount: true,
+      onboarding: { role: 'pro', step: 0, data: {}, completed: false, startedAt: now }, consents: { terms: now, privacy: now, marketing: false, marketingAt: null, version: '2026-11' }, createdAt: now });
+    if (!proByUser(u.id)) Repo.insert('pros', newProProfile(u.id, x.city));
+    const d = { fullName: x.name, publicName: x.name, age: '', phone: '', city: x.city, zone: '', professions: ['Personal Trainer'], professionOther: '', yearsExp: '', workplace: '', gyms: [], selfEmployed: 'sim', modality: x.modality,
+      hasCert: '', certifications: [], qualifications: '', specialties: x.specialties, customSpecs: [], priceMode: 'publico',
+      offerIndividual: true, offerGroup: false, offerOnline: x.modality !== 'presencial', offerMonthly: false, offerPacks: false, sessionPrice: x.price, sessionDuration: 60, periods: week, preferredPeriods: [], maxPerDay: 6,
+      bio: `Personal trainer da equipa CoachUp, ${/^(Porto)$/.test(x.city) ? 'no' : /^(Maia|Póvoa de Varzim)$/.test(x.city) ? 'na' : 'em'} ${x.city}.`, methodology: '', differentiators: '', clientTypes: ['iniciantes', 'intermedio'], results: ['condicao', 'habitos'], style: 'equilibrado', platformGoals: ['mais_clientes'],
+      newClientsPerMonth: '', proGender: x.gender, clientGenders: ['mulheres', 'homens'], ageBands: ['18-30', '31-50', '51-65'], compatGoals: x.goals, compatConditions: ['nenhum'], assessment: 'completa', medsPolicy: 'declaracao', license: '', aiQs: [] };
+    try {
+      genServices(d); S.ob = { data: d, editing: false, role: 'pro' }; obApply(u);
+      const pr = proByUser(u.id); pr.gallery = [{ id: 'retrato', kind: 'image', src: `${ASSET}media/equipa/${x.foto}.jpg`, createdAt: now }]; pr.homeSpec = x.home; pr.homePhoto = 'g:retrato'; pr.published = true;
+      made++;
+    } catch (e) { logEvent('error', 'equipa', `Perfil de ${x.name}: ${e?.message || e}`); }
+  }
+  S.ob = prevOb; if (made) Repo.save(); return made;
+}
 async function ensureTestAccounts() {
   let changed = false;
   for (const t of TEST_ACCOUNTS) {
@@ -4027,6 +4059,7 @@ function sheetAdmUser() {
 /* ---------- profissionais ---------- */
 function admPros() {
   const A = S.adm; let list = DB.pros.map((p) => ({ p, u: userById(p.userId) })).filter((x) => x.u);
+  if (!A.proTabPicked && A.proTab === 'pendente' && !DB.pros.some((p) => p.verificationStatus === 'pendente')) A.proTab = 'todos'; // sem nada a validar, mostra todos
   if (A.proTab === 'sem_compat') list = list.filter(({ p }) => !compatOf(p)); else if (A.proTab !== 'todos') list = list.filter(({ p }) => p.verificationStatus === A.proTab);
   const count = (k) => k === 'sem_compat' ? DB.pros.filter((p) => !compatOf(p)).length : DB.pros.filter((p) => p.verificationStatus === k).length;
   return `${pageHead('Gestão de <span class="it">profissionais</span>', 'Validação de qualificações e contas.')}
@@ -5448,7 +5481,7 @@ Object.assign(A, {
   'delete-health': () => confirmSheet({ title: 'Apagar dados de saúde?', text: 'As limitações indicadas são apagadas e o consentimento é retirado.', ok: 'Apagar', danger: true }, () => { const u = Auth.current(); u.health = null; Repo.save(); logEvent('info', 'rgpd', 'Dados de saúde apagados e consentimento retirado', u.id); toast('Dados apagados.'); render(true); }),
   // administração
   'adm-go': (el) => { S.adm[el.dataset.k] = el.dataset.v; if (el.dataset.k === 'tab' || el.dataset.k === 'contentTab') S.adm.q = ''; location.hash = '#' + el.dataset.r; },
-  'adm-set': (el) => { const k = el.dataset.k; S.adm[k] = el.dataset.v; if (k === 'tab' || k === 'contentTab') S.adm.q = ''; touchSudo(); render(true); },
+  'adm-set': (el) => { const k = el.dataset.k; S.adm[k] = el.dataset.v; if (k === 'proTab') S.adm.proTabPicked = true; if (k === 'tab' || k === 'contentTab') S.adm.q = ''; touchSudo(); render(true); },
   'adm-user': (el) => { if (!requirePerm('users')) return; openSheet({ type: 'admUser', id: el.dataset.id }); },
   'adm-pro': (el) => { if (!requirePerm('pros')) return; openSheet({ type: 'admPro', id: el.dataset.id }); },
   'adm-suspend': (el) => { const id = el.dataset.id; const rep = el.dataset.report; confirmSheet({ title: 'Suspender conta?', text: 'A pessoa deixa de conseguir entrar e o perfil e as publicações deixam de estar visíveis.', ok: 'Suspender', danger: true, input: { label: 'Motivo (registado)', area: true } }, (reason) => {
@@ -5666,7 +5699,7 @@ async function boot() {
   if (!Repo.load() || !DB.users || (DB.version || 1) > SCHEMA) await seed();
   TABLES.forEach((t) => (DB[t] ||= [])); migrate();
   if (Cloud.enabled()) Cloud.readRecoveryLink();
-  if (await Cloud.start()) { TABLES.forEach((t) => (DB[t] ||= [])); migrate(); } else await ensureTestAccounts();
+  if (await Cloud.start()) { TABLES.forEach((t) => (DB[t] ||= [])); migrate(); } else { await ensureTestAccounts(); ensureTeamPros(); }
   purgeDemo();
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest('a[href="#termos"], a[href="#politica-privacidade"], a[href="#cookies"]');
