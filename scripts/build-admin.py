@@ -16,7 +16,7 @@ html = re.sub(r'<title>[^<]*</title>', '<title>CoachUp · Administração</title
 html = html.replace('<head>', '<head><meta name="robots" content="noindex, nofollow">', 1)
 # o site de administração usa ícones da pasta de cima e um manifesto próprio
 html = re.sub(r'<link rel="canonical"[^>]*>', '', html)
-html = html.replace('href="icons/apple-touch-icon.png"', 'href="../icons/apple-touch-icon.png"')
+html = html.replace('href="icons/apple-touch-icon.png"', 'href="../icons/apple-touch-icon.png"').replace('href="icons/favicon-48.png"', 'href="../icons/favicon-48.png"')
 html = html.replace('<meta name="apple-mobile-web-app-title" content="CoachUp">', '<meta name="apple-mobile-web-app-title" content="CoachUp Admin">')
 out = root / 'admin' / 'index.html'
 import json
