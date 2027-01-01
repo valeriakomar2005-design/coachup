@@ -1,0 +1,3 @@
+-- CoachUp (jan 2027): uma gravação incompleta de users_private (sem email) ou de pro_docs (sem documentos)
+-- junta-se ao que já existe em vez de o apagar. Aplicado no Supabase como migração «coachup_protege_dados_privados»;
+-- a função completa está em app_private.guard().

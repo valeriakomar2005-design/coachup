@@ -1425,6 +1425,7 @@ function cloudRows() {
   return out;
 }
 const Cloud = {
+  newIds: new Set(), authPulled: null, privSeen: null,
   on: false, offline: false, auth: null, synced: new Map(), timer: null, chain: Promise.resolve(), failedOnce: false, K: 'coachup:sb-auth',
   enabled() { return !!(SUPABASE.url && SUPABASE.key); },
   loadAuth() { try { this.auth = JSON.parse(localStorage.getItem(this.K) || 'null'); } catch { this.auth = null; } },
@@ -1498,7 +1499,7 @@ const Cloud = {
   },
   sig: (r) => JSON.stringify([r.data, r.public, r.members]),
   async pull() {
-    await this.flush(); await this.fresh();
+    if (this.authPulled && this.authPulled === this.auth?.userId) await this.flush(); await this.fresh();
     const rows = [];
     for (let from = 0; ; from += 1000) {
       const part = await (await this.call('/rest/v1/app_rows?select=tbl,id,data&order=tbl.asc,id.asc', { headers: { Range: `${from}-${from + 999}`, 'Range-Unit': 'items' } })).json();
@@ -1509,6 +1510,8 @@ const Cloud = {
     T.users = T.users.map((u) => { const p = priv[u.id]; if (!p) return u; const { onboarding, ...rest } = p; return { ...u, ...rest, onboarding: { ...(u.onboarding || {}), ...(onboarding || {}) } }; });
     T.pros = T.pros.map((p) => (docs[p.id] ? { ...p, documents: docs[p.id].documents || [] } : p));
     CLOUD_TABLES.forEach((t) => { DB[t] = T[t]; }); if (settings) DB.settings = settings;
+    // o que esta sessão já leu dos registos privados: só estes (e os da própria conta) podem ser gravados
+    this.authPulled = this.auth?.userId || null; this.privSeen = new Set(rows.filter((r) => r.tbl === 'users_private' || r.tbl === 'pro_docs').map((r) => r.tbl + ':' + r.id));
     // o que veio do servidor fica marcado como guardado
     this.synced = new Map(); const seen = new Set(rows.map((r) => r.tbl + ':' + r.id));
     for (const r of cloudRows()) { const k = r.tbl + ':' + r.id; if (seen.has(k)) this.synced.set(k, this.sig(r)); }
@@ -1527,6 +1530,10 @@ const Cloud = {
     const rows = cloudRows(); const seen = new Set(); const up = [];
     for (const r of rows) {
       const k = r.tbl + ':' + r.id; seen.add(k); const s = this.sig(r); if (this.synced.get(k) === s) continue;
+      if (r.tbl === 'users_private' || r.tbl === 'pro_docs') { // nunca gravar por cima de dados privados que esta sessão ainda não leu
+        const okPriv = this.newIds.has(r.id) || (this.authPulled === me && (this.privSeen?.has(k) || r.id === me));
+        if (!okPriv) continue;
+      }
       const mine = staff || r.members.includes(me) || r.tbl === 'profileViews';
       const allowed = mine && (staff || !['settings', 'sponsors', 'audit'].includes(r.tbl)) && (staff || !['users', 'users_private', 'pros', 'pro_docs'].includes(r.tbl) || r.id === me);
       this.synced.set(k, s); if (allowed) up.push(r);
@@ -1655,7 +1662,7 @@ const Auth = {
       let r; try { r = await Cloud.createAccount(email, password, { name: name.trim(), role }, !staff); } catch (e) { throw cloudAuthError(e); }
       if (!r.user?.id) throw { msg: 'Não foi possível criar a conta. Tenta novamente.' };
       if (!r.session && !staff) throw { msg: 'A conta foi criada, mas o Supabase está a pedir confirmação por email. A administração tem de desligar «Confirm email» no Supabase.' };
-      id = r.user.id; salt = undefined;
+      id = r.user.id; salt = undefined; Cloud.newIds.add(id);
     } else passHash = await hashPassword(password, salt);
     const u = Repo.insert('users', {
       id, role, staff, name: name.trim(), email, salt, passHash, city: '', avatar: null, bio: '', goals: [],
@@ -1995,9 +2002,9 @@ const TEST_LOGINS = new Set(TEST_ACCOUNTS.map((t) => t.login));
    (por exemplo, na pré-visualização do Claude), estas cópias locais fazem-nos aparecer e deixam-nos entrar
    com a mesma palavra-passe (só guardamos o hash). Com ligação, valem os dados do Supabase. */
 const TEAM_PROS = [
-  { id: "23596b64-5537-42f5-9db1-e7160641b1b8", name: "Diogo Rua", email: "diogo.rua@coachup-equipa.pt", salt: "team-9cb270d33903", passHash: "pbkdf2$45a1ac11bf6288e6c455d73cd24d02fe011ad891090ee4e2fd778ef75961d5a6", gender: "homem", city: "Porto", specialties: ["musculacao", "hipertrofia"], modality: "ambos", price: 30, goals: ["massa", "forca"], home: "musculacao", foto: "diogo" },
+  { id: "23596b64-5537-42f5-9db1-e7160641b1b8", name: "Diogo Rua", email: "diogorua2002@gmail.com", salt: "team-9cb270d33903", passHash: "pbkdf2$45a1ac11bf6288e6c455d73cd24d02fe011ad891090ee4e2fd778ef75961d5a6", gender: "homem", city: "Porto", specialties: ["musculacao", "hipertrofia"], modality: "ambos", price: 30, goals: ["massa", "forca"], home: "musculacao", foto: "diogo" },
   { id: "2234e909-70f9-498e-bbbb-eaa0e72acb96", name: "Valéria Komar", email: "valeriakomar2005@gmail.com", salt: "team-fe70f51d61b2", passHash: "pbkdf2$9b0c784608d9cd34d39e714c35b60774eaa3c9f112dc0f07345d4d4f632e6c09", gender: "mulher", city: "Póvoa de Varzim", specialties: ["emagrecimento", "funcional"], modality: "ambos", price: 30, goals: ["perder_peso", "condicao"], home: "emagrecimento", foto: "valeria" },
-  { id: "05fb93a8-da3e-43ef-8d2b-237b5a4da926", name: "Frank Sampaio", email: "frank.sampaio@coachup-equipa.pt", salt: "team-c984c53cd9a9", passHash: "pbkdf2$7b476b5b7088afd0bb22e6611d9aeec6481cc6b781b79cfc7385e2c9edc20957", gender: "homem", city: "Vila do Conde", specialties: ["mobilidade", "prep_fisica"], modality: "presencial", price: 35, goals: ["mobilidade", "saude"], home: "mobilidade", foto: "frank" },
+  { id: "05fb93a8-da3e-43ef-8d2b-237b5a4da926", name: "Frank Sampaio", email: "franksampaio@gmail.com", salt: "team-c984c53cd9a9", passHash: "pbkdf2$7b476b5b7088afd0bb22e6611d9aeec6481cc6b781b79cfc7385e2c9edc20957", gender: "homem", city: "Vila do Conde", specialties: ["mobilidade", "prep_fisica"], modality: "presencial", price: 35, goals: ["mobilidade", "saude"], home: "mobilidade", foto: "frank" },
   { id: "3eec4334-7ce0-4d39-bbb1-f906bbd01fde", name: "Ângelo Santos", email: "angelosantos8@gmail.com", salt: "team-c714e60262ca", passHash: "pbkdf2$050e3f0ae80cbc9bc806e766da110c3a5579f62c8ad73704da9f66f97ce50060", gender: "homem", city: "Vila Nova de Gaia", specialties: ["prep_fisica", "funcional"], modality: "ambos", price: 30, goals: ["condicao", "forca"], home: "prep_fisica", foto: "angelo" },
   { id: "3048f350-77af-4580-863e-1fa8df32961e", name: "Henrique Carvalho", email: "henriquecarvalho@gmail.com", salt: "team-edfe7f31bcb3", passHash: "pbkdf2$291f7f621b9f14bba9d4d21be81ec418590f065e62c2a0464e008e65621c5316", gender: "homem", city: "Matosinhos", specialties: ["hipertrofia"], modality: "ambos", price: 30, goals: ["massa","forca"], home: "hipertrofia", foto: "henrique" },
 ];
@@ -2011,6 +2018,7 @@ function ensureTeamPros() {
     if (u0 && fix(u0.avatar) !== u0.avatar) { u0.avatar = fix(u0.avatar); fixed++; }
     (p0?.gallery || []).forEach((g) => { if (fix(g.src) !== g.src) { g.src = fix(g.src); fixed++; } });
     if (p0 && !p0.approved) { p0.approved = true; p0.approvedAt = nowISO(); p0.approvedBy = 'Administração CoachUp'; fixed++; }
+    if (u0 && u0.email !== x.email && !Repo.find('users', (o) => o.id !== u0.id && o.email === x.email)) { u0.email = x.email; fixed++; }
     if (u0 && p0 && u0.city !== x.city) { const old = u0.city; u0.city = x.city; p0.city = x.city; p0.bio = (p0.bio || '').replace(old, x.city); const g = newProProfile(x.id, x.city).geo; if (g?.base) p0.geo = { ...(p0.geo || {}), base: g.base }; fixed++; } // mudança de cidade de um membro da equipa
   }
   if (fixed) Repo.save();
