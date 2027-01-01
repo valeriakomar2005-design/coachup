@@ -1999,6 +1999,7 @@ const TEAM_PROS = [
   { id: "2234e909-70f9-498e-bbbb-eaa0e72acb96", name: "Valéria Komar", email: "valeriakomar2005@gmail.com", salt: "team-fe70f51d61b2", passHash: "pbkdf2$9b0c784608d9cd34d39e714c35b60774eaa3c9f112dc0f07345d4d4f632e6c09", gender: "mulher", city: "Póvoa de Varzim", specialties: ["emagrecimento", "funcional"], modality: "ambos", price: 30, goals: ["perder_peso", "condicao"], home: "emagrecimento", foto: "valeria" },
   { id: "05fb93a8-da3e-43ef-8d2b-237b5a4da926", name: "Frank Sampaio", email: "frank.sampaio@coachup-equipa.pt", salt: "team-c984c53cd9a9", passHash: "pbkdf2$7b476b5b7088afd0bb22e6611d9aeec6481cc6b781b79cfc7385e2c9edc20957", gender: "homem", city: "Matosinhos", specialties: ["mobilidade", "prep_fisica"], modality: "presencial", price: 35, goals: ["mobilidade", "saude"], home: "mobilidade", foto: "frank" },
   { id: "3eec4334-7ce0-4d39-bbb1-f906bbd01fde", name: "Ângelo Santos", email: "angelosantos8@gmail.com", salt: "team-c714e60262ca", passHash: "pbkdf2$050e3f0ae80cbc9bc806e766da110c3a5579f62c8ad73704da9f66f97ce50060", gender: "homem", city: "Vila Nova de Gaia", specialties: ["prep_fisica", "funcional"], modality: "ambos", price: 30, goals: ["condicao", "forca"], home: "prep_fisica", foto: "angelo" },
+  { id: "3048f350-77af-4580-863e-1fa8df32961e", name: "Henrique Carvalho", email: "henriquecarvalho@gmail.com", salt: "team-edfe7f31bcb3", passHash: "pbkdf2$291f7f621b9f14bba9d4d21be81ec418590f065e62c2a0464e008e65621c5316", gender: "homem", city: "Matosinhos", specialties: ["hipertrofia"], modality: "ambos", price: 30, goals: ["massa","forca"], home: "hipertrofia", foto: "henrique" },
 ];
 function ensureTeamPros() {
   const week = { 1: [['09:00', '13:00'], ['17:00', '21:00']], 2: [['09:00', '13:00'], ['17:00', '21:00']], 3: [['09:00', '13:00'], ['17:00', '21:00']], 4: [['09:00', '13:00'], ['17:00', '21:00']], 5: [['09:00', '13:00'], ['17:00', '20:00']], 6: [['09:00', '13:00']] };
@@ -4763,7 +4764,7 @@ const proHomePhoto = (p, u) => { const c = proPhotoChoices(p, u); return (c.find
 const proHomeChoice = (p, u) => { const c = proPhotoChoices(p, u); return (c.find((x) => x[0] === p.homePhoto) || c[0] || [])[0] || null; };
 /* Fotografias reais da equipa CoachUp, mostradas enquanto ainda não há um profissional registado com fotografia nessa área. */
 const TEAM_HOME_PHOTOS = {
-  hipertrofia: { who: 'Henrique', img: ASSET + 'media/equipa/henrique.jpg', pos: '62% 35%' },
+  hipertrofia: { who: 'Henrique Carvalho', img: ASSET + 'media/equipa/henrique.jpg', pos: '62% 35%' },
   emagrecimento: { who: 'Valéria Komar', img: ASSET + 'media/equipa/valeria.jpg', pos: '50% 22%' },
   musculacao: { who: 'Diogo Rua', img: ASSET + 'media/equipa/diogo.jpg', pos: '50% 22%' },
   mobilidade: { who: 'Frank Sampaio', img: ASSET + 'media/equipa/frank.jpg', pos: '50% 25%' },
