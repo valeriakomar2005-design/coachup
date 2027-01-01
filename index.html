@@ -1208,6 +1208,14 @@ h1.page{font-size:clamp(28px,4.2vw,38px);line-height:1.08;letter-spacing:-.03em}
 .lp-links button{padding-block:6px}
 a.small.lime,.gm-link{display:inline-block;padding-block:4px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.reveal{opacity:1!important;transform:none!important}}
+
+#offline-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + var(--sab));z-index:60;width:min(720px,calc(100% - 20px));display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;background:#fff;border:1px solid var(--line2);box-shadow:var(--shadow-lg);color:var(--text);font-size:14px;animation:toastin .35s var(--ease)}
+#offline-bar .grow{flex:1 1 240px;min-width:0}
+#offline-bar .xs{color:var(--muted);margin-top:2px;line-height:1.4}
+#offline-bar .ob-ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--ice);color:var(--sky-700);flex:none}
+#offline-bar .ob-x{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:var(--muted);flex:none}
+#offline-bar .ob-x:hover{background:var(--ice)}
+@media(min-width:900px){#offline-bar{bottom:20px}}
 </style></head>
 <body><div id="app"></div>
 <noscript><p style="padding:24px;font-family:sans-serif">A CoachUp precisa de JavaScript ativo.</p></noscript>
@@ -5728,6 +5736,25 @@ FORMS.sponsor = (f) => {
 };
 
 /* ---------- arranque ---------- */
+/* Aviso quando não há ligação ao Supabase. Na pré-visualização do Claude (artefacto) o navegador não deixa a página falar com
+   outros sites, por isso explica-se onde está a versão completa; no site oficial é mesmo falta de internet. */
+function offlineBar() {
+  const host = location.hostname;
+  const official = /\.github\.io$|\.netlify\.app$/.test(host) || /^(localhost|127\.0\.0\.1)$/.test(host);
+  try { if (sessionStorage.getItem('coachup-offline-bar') === 'fechado') return; } catch (e) {}
+  document.getElementById('offline-bar')?.remove();
+  const bar = document.createElement('div'); bar.id = 'offline-bar'; bar.setAttribute('role', 'status');
+  bar.innerHTML = official
+    ? `<span class="ob-ic">${ic('alert')}</span><div class="grow"><b>Sem ligação à base de dados</b><div class="xs">O que fizeres agora fica só neste aparelho e não é guardado online. Verifica a internet e tenta de novo.</div></div><button class="btn btn-lime btn-sm" type="button" data-ob-act="retry">Tentar de novo</button><button class="ob-x" type="button" data-ob-act="close" aria-label="Fechar aviso">${ic('x')}</button>`
+    : `<span class="ob-ic">${ic('info')}</span><div class="grow"><b>Estás na pré-visualização do Claude</b><div class="xs">Aqui a CoachUp não se liga à base de dados: contas, marcações e mensagens ficam só neste navegador. Na versão completa fica tudo guardado no Supabase.</div></div><a class="btn btn-lime btn-sm" href="${SITE_URL}" target="_blank" rel="noopener">Abrir a versão completa ${ic('arrowR')}</a><button class="ob-x" type="button" data-ob-act="close" aria-label="Fechar aviso">${ic('x')}</button>`;
+  bar.addEventListener('click', (ev) => {
+    const a = ev.target.closest('[data-ob-act]')?.dataset.obAct; if (!a) return;
+    if (a === 'retry') location.reload();
+    if (a === 'close') { bar.remove(); try { sessionStorage.setItem('coachup-offline-bar', 'fechado'); } catch (e) {} }
+  });
+  document.body.appendChild(bar);
+  if (official) window.addEventListener('online', () => { const b = document.getElementById('offline-bar'); if (b) b.querySelector('b').textContent = 'A internet voltou: carrega em «Tentar de novo» para te ligares'; }, { once: true });
+}
 async function boot() {
   document.body.insertAdjacentHTML('beforeend', '<div id="sheet-root"></div><div id="toast-root" class="toasts" aria-live="polite"></div>');
   app().innerHTML = `<div style="min-height:100vh;display:grid;place-items:center">${logo()}</div>`;
@@ -5768,7 +5795,7 @@ async function boot() {
   setInterval(() => { if (document.hidden || S.sheet?.type === 'booking') return; const before = JSON.stringify(DB.bookings.map((b) => b.status)); sweep(); if (S.sheet?.type === 'now') renderSheet(); if (before !== JSON.stringify(DB.bookings.map((b) => b.status)) && !S.sheet) render(true); }, 30000);
   let lastW = innerWidth; window.addEventListener('resize', () => { if ((lastW >= 900) !== (innerWidth >= 900) && S.route.name === 'mensagens') render(true); lastW = innerWidth; });
   if (Cloud.on) { setInterval(() => Cloud.refresh(), 20000); document.addEventListener('visibilitychange', () => { if (!document.hidden) Cloud.refresh(); }); window.addEventListener('pagehide', () => Cloud.flush()); }
-  if (Cloud.offline) setTimeout(() => toast('Sem ligação à base de dados online: por agora, os dados ficam só neste aparelho.', 'err'), 1200);
+  if (Cloud.offline) setTimeout(offlineBar, 900);
   route(); S.booted = true; setTimeout(geoOnStart, 900); setTimeout(() => ensureHomePhotos(), 1500);
   if (!Storage.ok) toast('O armazenamento deste navegador está bloqueado: os dados só duram até fechares a página.', 'err');
 }
